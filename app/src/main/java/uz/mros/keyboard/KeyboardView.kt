@@ -96,6 +96,13 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif", Typeface.NORMAL)
     }
+    private val normalFace = Typeface.create("sans-serif", Typeface.NORMAL)
+    private val boldFace = Typeface.create("sans-serif-medium", Typeface.BOLD)
+    private val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        letterSpacing = 0.04f
+    }
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = dp(1.7f) }
     private val bubblePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
 
@@ -130,7 +137,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         pressedKeys.add(k)
         if (host.liquidEffects) {
             val s = springs.getOrPut(k) { Spring() }
-            val previewed = showPreviews && k.type == KeyType.CHAR && layout?.kind != LayoutKind.NUMPAD
+            val previewed = showPreviews && k.type == KeyType.CHAR && layout?.kind?.isPad != true
             // keng tugmalar (bo'shliq) kamroq kattalashadi — qo'shnisiga tegmasin
             s.target = if (previewed) 1.0f else 1f + min(0.12f, dp(9f) / max(1f, k.rect.width()))
             if (previewed) s.v -= 1.2f // kichik "cho'kish"
@@ -178,7 +185,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         val avail = w - 2 * padX
         val unitW = avail / maxUnits
         val gapH = min(dp(6f), unitW * 0.16f)
-        val gapV = rowH * (if (L.kind == LayoutKind.NUMPAD) 0.14f else 0.22f)
+        val gapV = rowH * (if (L.kind.isPad) 0.12f else 0.22f)
         L.rows.forEachIndexed { ri, row ->
             val top = padTop + ri * rowH
             val total = row.units
@@ -192,7 +199,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         }
         val keyH = rowH - gapV
         keyRadius = min(dp(11f), keyH * 0.27f)
-        letterSize = min(dp(25f), keyH * (if (L.kind == LayoutKind.NUMPAD) 0.48f else 0.54f))
+        letterSize = min(dp(if (L.kind.isPad) 27f else 25f), keyH * (if (L.kind.isPad) 0.5f else 0.54f))
         labelSize = min(dp(15.5f), keyH * 0.35f)
         hintSize = min(dp(10.5f), keyH * 0.23f)
         iconSize = min(dp(24f), keyH * 0.52f)
@@ -284,7 +291,20 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
                     t.length == 2 && !k.isLetter -> letterSize * 0.8f
                     else -> letterSize
                 }
-                c.drawText(t, cx, centerY(letterPaint, cy - dp(0.5f)), letterPaint)
+                val sub = k.sub
+                if (sub != null && k.rect.height() > dp(30f)) {
+                    // telefon teruvchisi: katta raqam, ostida kichik harflar
+                    letterPaint.typeface = boldFace
+                    val subSize = min(hintSize * 1.05f, k.rect.height() * 0.2f)
+                    val digitY = cy - subSize * 0.45f
+                    c.drawText(t, cx, centerY(letterPaint, digitY), letterPaint)
+                    letterPaint.typeface = normalFace
+                    subPaint.color = g.subAccent
+                    subPaint.textSize = subSize
+                    c.drawText(sub, cx, digitY + letterSize * 0.38f + subSize * 1.05f, subPaint)
+                } else {
+                    c.drawText(t, cx, centerY(letterPaint, cy - dp(0.5f)), letterPaint)
+                }
                 val hint = k.hint
                 if (hint != null) {
                     hintPaint.color = g.textSecondary
@@ -321,7 +341,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
                     EnterAction.NEWLINE -> Icons.enter(c, cx, cy, s, iconPaint)
                 }
             }
-            KeyType.SYMBOLS, KeyType.SYMBOLS2, KeyType.LETTERS -> {
+            KeyType.SYMBOLS, KeyType.SYMBOLS2, KeyType.LETTERS, KeyType.NUMBERS -> {
                 labelPaint.color = g.text
                 labelPaint.textSize = labelSize
                 c.drawText(k.label, cx, centerY(labelPaint, cy), labelPaint)
@@ -329,6 +349,10 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
             KeyType.EMOJI -> {
                 iconPaint.color = g.text
                 Icons.smiley(c, cx, cy, iconSize, iconPaint)
+                // bosib turilsa — sozlamalar menyusi (kichik belgi)
+                iconPaint.color = g.textSecondary
+                val ms = hintSize * 0.95f
+                Icons.menu(c, k.rect.right - ms * 0.95f, k.rect.top + ms * 0.95f, ms, iconPaint)
             }
             KeyType.GLOBE -> {
                 iconPaint.color = g.text
@@ -357,7 +381,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
     private val tmpRect = RectF()
 
     private fun showPreview(k: Key) {
-        if (!showPreviews || layout?.kind == LayoutKind.NUMPAD) return
+        if (!showPreviews || layout?.kind?.isPad == true) return
         if (k.type != KeyType.CHAR) return
         previewKey = k
         previewText = labelFor(k)
@@ -531,7 +555,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
                 if (ptrs[id] !== this@Ptr || consumed) return
                 repeats++
                 host.onBackspace(true)
-                postDelayed(this, if (repeats > 14) 35L else 70L)
+                postDelayed(this, if (repeats > 12) 28L else 55L)
             }
         }
     }
@@ -616,9 +640,10 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
             }
             KeyType.BACKSPACE -> {
                 host.onBackspace(false)
-                postDelayed(p.repeat, 420L)
+                postDelayed(p.repeat, 360L)
             }
             KeyType.SPACE, KeyType.GLOBE -> postDelayed(p.longPress, 450L)
+            KeyType.EMOJI -> postDelayed(p.longPress, 380L)
             else -> {}
         }
     }
@@ -716,8 +741,9 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
                     host.onKeyLongPress(k)
                 }
             }
-            KeyType.GLOBE -> {
+            KeyType.GLOBE, KeyType.EMOJI -> {
                 p.consumed = true
+                host.onKeyFeedback(k)
                 host.onKeyLongPress(k)
             }
             else -> {}

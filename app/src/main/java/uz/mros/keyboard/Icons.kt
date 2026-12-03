@@ -167,6 +167,13 @@ object Icons {
         }
     }
 
+    /** ☰ — uch chiziqli menyu */
+    fun menu(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            for (i in -1..1) c.drawLine(cx - 0.36f * s, cy + i * 0.26f * s, cx + 0.36f * s, cy + i * 0.26f * s, p)
+        }
+    }
+
     fun chevronDown(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
         stroke(p) {
             path.reset()

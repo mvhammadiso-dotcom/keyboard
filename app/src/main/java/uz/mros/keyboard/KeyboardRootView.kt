@@ -21,9 +21,10 @@ import android.widget.LinearLayout
  * takliflar, avtomatik bosh harf va hokazo.
  */
 class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
-    KeyboardView.Host, ToolbarView.Host, EmojiPanelView.Host, EmojiSearchView.Host, ClipboardPanelView.Host {
+    KeyboardView.Host, ToolbarView.Host, EmojiPanelView.Host, EmojiSearchView.Host, ClipboardPanelView.Host,
+    MenuPanelView.Host {
 
-    enum class Panel { KEYS, EMOJI, EMOJI_SEARCH, CLIPBOARD }
+    enum class Panel { KEYS, EMOJI, EMOJI_SEARCH, CLIPBOARD, MENU }
 
     override val prefs: Prefs = ime.prefs
     private val density = resources.displayMetrics.density
@@ -39,6 +40,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private val keyboard = KeyboardView(ime, this)
     private val emojiPanel = EmojiPanelView(ime, this)
     private val clipPanel = ClipboardPanelView(ime, this)
+    private val menuPanel = MenuPanelView(ime, this)
+
+    /** Takliflarni kechiktirib hisoblash (init'dan oldin e'lon qilinishi shart) */
+    private val suggestTask = Runnable { updateSuggestionsNow() }
 
     private var panel = Panel.KEYS
     private var kind = LayoutKind.LETTERS
@@ -81,6 +86,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         content.addView(keyboard, LinearLayout.LayoutParams(match, wrap))
         content.addView(emojiPanel, LinearLayout.LayoutParams(match, wrap))
         content.addView(clipPanel, LinearLayout.LayoutParams(match, wrap))
+        content.addView(menuPanel, LinearLayout.LayoutParams(match, wrap))
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         // Android 15 (edge-to-edge): tizimning pastki tugmalari (⌄ yopish, klaviatura almashtirish)
         // klaviatura ustiga tushmasligi uchun navigatsiya paneli balandligicha joy qoldiramiz.
@@ -190,6 +196,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     companion object {
         /** Har bir holat (tik/yonbosh) uchun oxirgi ma'lum insetlar — qayta ochilganda sakrash bo'lmasin */
         private val lastInsets = HashMap<Int, IntArray>()
+        private const val SUGGEST_DELAY_MS = 45L
     }
 
     private fun applyBottomPadding() {
@@ -241,6 +248,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         emojiPanel.invalidate()
         searchView.invalidate()
         clipPanel.invalidate()
+        menuPanel.invalidate()
     }
 
     private fun applySizes() {
@@ -268,9 +276,11 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             keyboard.preferredHeight = keysH
             emojiPanel.preferredHeight = toolbarH + keysH
             clipPanel.preferredHeight = keysH
+            menuPanel.preferredHeight = keysH
             keyboard.requestLayout()
             emojiPanel.requestLayout()
             clipPanel.requestLayout()
+            menuPanel.requestLayout()
         }
     }
 
@@ -316,13 +326,19 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private fun showPanel(p: Panel) {
         val prev = panel
         panel = p
-        toolbar.mode = if (p == Panel.CLIPBOARD) ToolbarView.Mode.CLIPBOARD else ToolbarView.Mode.NORMAL
-        toolbar.visibility = if (p == Panel.KEYS || p == Panel.CLIPBOARD) View.VISIBLE else View.GONE
+        toolbar.mode = when (p) {
+            Panel.CLIPBOARD -> ToolbarView.Mode.CLIPBOARD
+            Panel.MENU -> ToolbarView.Mode.MENU
+            else -> ToolbarView.Mode.NORMAL
+        }
+        toolbar.visibility = if (p == Panel.KEYS || p == Panel.CLIPBOARD || p == Panel.MENU) View.VISIBLE else View.GONE
         searchView.visibility = if (p == Panel.EMOJI_SEARCH) View.VISIBLE else View.GONE
         keyboard.visibility = if (p == Panel.KEYS || p == Panel.EMOJI_SEARCH) View.VISIBLE else View.GONE
         emojiPanel.visibility = if (p == Panel.EMOJI) View.VISIBLE else View.GONE
         clipPanel.visibility = if (p == Panel.CLIPBOARD) View.VISIBLE else View.GONE
+        menuPanel.visibility = if (p == Panel.MENU) View.VISIBLE else View.GONE
         keyboard.cancelAll()
+        if (p != Panel.KEYS) removeCallbacks(suggestTask)
         when (p) {
             Panel.EMOJI -> {
                 emojiPanel.rebuild()
@@ -348,6 +364,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 updateSuggestions()
             }
             Panel.CLIPBOARD -> clipPanel.refresh()
+            Panel.MENU -> {
+                toolbar.setSuggestions(null, emptyList())
+                menuPanel.rebuild()
+            }
         }
         invalidate()
     }
@@ -464,6 +484,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             KeyType.ENTER -> handleEnter()
             KeyType.SYMBOLS -> setKind(LayoutKind.SYMBOLS)
             KeyType.SYMBOLS2 -> setKind(LayoutKind.SYMBOLS2)
+            KeyType.NUMBERS -> setKind(LayoutKind.NUMBERS)
             KeyType.LETTERS -> setKind(LayoutKind.LETTERS)
             KeyType.EMOJI -> showPanel(Panel.EMOJI)
             KeyType.GLOBE -> nextLanguage()
@@ -489,6 +510,11 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     }
 
     override fun onKeyLongPress(key: Key) {
+        if (key.type == KeyType.EMOJI) {
+            // stiker (emoji) tugmasini bosib turish — sozlamalar menyusi
+            showPanel(Panel.MENU)
+            return
+        }
         val imm = ime.getSystemService(InputMethodManager::class.java)
         imm?.showInputMethodPicker()
     }
@@ -627,9 +653,19 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         keyboard.shiftState = shiftState
     }
 
+    /**
+     * Takliflar har harfda emas, yozish to'xtaganda hisoblanadi: tez yozishda har bosishdagi
+     * qo'shimcha ishni (ilova bilan IPC + lug'at qidiruvi) tejaydi.
+     */
     private fun updateSuggestions() {
+        removeCallbacks(suggestTask)
         if (panel != Panel.KEYS) return
-        if (!suggestionsAllowed || kind == LayoutKind.NUMPAD) {
+        postDelayed(suggestTask, SUGGEST_DELAY_MS)
+    }
+
+    private fun updateSuggestionsNow() {
+        if (panel != Panel.KEYS) return
+        if (!suggestionsAllowed || kind.isPad) {
             toolbar.setSuggestions(null, emptyList())
             return
         }
@@ -683,9 +719,11 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 }
             }
             ToolbarView.ACTION_CLIPBOARD -> showPanel(Panel.CLIPBOARD)
+            ToolbarView.ACTION_MENU -> showPanel(Panel.MENU)
             ToolbarView.ACTION_THEME -> {
                 prefs.theme = (prefs.theme + 1) % 3
                 applyTheme(force = true)
+                if (panel == Panel.MENU) menuPanel.rebuild()
             }
             ToolbarView.ACTION_HIDE -> ime.requestHideSelf(0)
             ToolbarView.ACTION_BACK -> showPanel(Panel.KEYS)
@@ -694,6 +732,46 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 ime.clearClips()
                 clipPanel.refresh()
             }
+        }
+    }
+
+    // ================= ☰ menyu (MenuPanelView.Host) =================
+
+    override fun onMenuChanged(what: String) {
+        when (what) {
+            "theme" -> applyTheme(force = true)
+            "size" -> {
+                applySizes()
+                rebuildLayout()
+            }
+            "popup" -> keyboard.showPreviews = prefs.keyPopup
+            "layout" -> rebuildLayout()
+            "lang" -> {
+                val langs = prefs.languages
+                if (lang !in langs) setLanguage(langs.first()) else rebuildLayout()
+            }
+            "emoji" -> {
+                EmojiData.reloadIfFontChanged(ime)
+                emojiPanel.invalidate()
+            }
+            "suggest" -> {
+                if (!prefs.suggestions) suggestionsAllowed = false
+                if (!prefs.learnWords) learningAllowed = false
+            }
+            "typing" -> if (!prefs.autoCap) autoCapAllowed = false
+            "vibrate", "sound" -> ime.feedback.key(KeyType.CHAR) // sinab ko'rish uchun
+        }
+        toolbar.invalidate()
+    }
+
+    override fun onMenuFeedback() = ime.feedback.key(KeyType.CHAR)
+
+    override fun onOpenApp() {
+        val i = Intent(ime, SettingsActivity::class.java)
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        try {
+            ime.startActivity(i)
+        } catch (_: Exception) {
         }
     }
 

@@ -63,7 +63,7 @@ class SettingsActivity : Activity() {
     private lateinit var step2Btn: TextView
 
     private var updateSub: TextView? = null
-    private var updateTile: SpinTile? = null
+    private var updateTile: Icon3D? = null
     private var fontSub: TextView? = null
     private var emojiSegPaint: ((Int) -> Unit)? = null
     private var checking = false
@@ -145,26 +145,26 @@ class SettingsActivity : Activity() {
 
         // YANGILANISHLAR
         val upd = section(col, "YANGILANISHLAR", null)
-        val spin = SpinTile(this, cGreen) { c, x, y, s, p -> Icons.sync(c, x, y, s, p) }
+        val spin = Icon3D(this, R.drawable.ic3d_sync, cGreen, spin = true)
         updateTile = spin
         val updRow = row(upd, spin, "Yangilanishlarni tekshirish", updateStatusText(), chevron())
         updateSub = subtitleOf(updRow)
         updRow.setOnClickListener { checkUpdates(true) }
         separator(upd)
-        switchRow(upd, tile(cBlue) { c, x, y, s, p -> Icons.sync(c, x, y, s, p) }, "Avtomatik yangilash",
+        switchRow(upd, icon3d(R.drawable.ic3d_download, cBlue), "Avtomatik yangilash",
             "Wi-Fi'da yangi versiyani oʻzi yuklab oʻrnatadi", prefs.autoUpdate) {
             prefs.autoUpdate = it
             UpdateJobService.ensureScheduled(this)
         }
         separator(upd)
-        switchRow(upd, tile(cRed) { c, x, y, s, p -> Icons.bell(c, x, y, s, p) }, "Yangilanish bildirishnomalari",
+        switchRow(upd, icon3d(R.drawable.ic3d_bell, cRed), "Yangilanish bildirishnomalari",
             "Yangi versiya chiqsa xabar beradi", prefs.updateNotify) {
             prefs.updateNotify = it
             if (it) askNotificationPermission()
             UpdateJobService.ensureScheduled(this)
         }
         separator(upd)
-        row(upd, tile(cOrange) { c, x, y, s, p -> Icons.info(c, x, y, s, p) }, "Qoʻllanma va yangiliklar",
+        row(upd, icon3d(R.drawable.ic3d_info, cOrange), "Qoʻllanma va yangiliklar",
             "Ilovani qanday ishlatish", chevron()).setOnClickListener { showGuide(false) }
 
         // TILLAR
@@ -204,26 +204,18 @@ class SettingsActivity : Activity() {
 
         // KO'RINISH
         val look = section(col, "KOʻRINISH", null)
-        segmentRow(look, tile(cIndigo) { c, x, y, s, p -> Icons.theme(c, x, y, s, p, 0) }, "Mavzu",
+        segmentRow(look, icon3d(R.drawable.ic3d_palette, cIndigo), "Mavzu",
             listOf("Avto", "Yorugʻ", "Qorongʻi"), prefs.theme) { prefs.theme = it }
         separator(look)
-        switchRow(look, tile(cTeal) { c, x, y, s, p -> Icons.drop(c, x, y, s, p) }, "Suyuq effektlar",
+        switchRow(look, icon3d(R.drawable.ic3d_drop, cTeal), "Suyuq effektlar",
             "Jele animatsiya, suv toʻlqini, yorugʻlik", prefs.liquidEffects) { prefs.liquidEffects = it }
         separator(look)
-        switchRow(look, tile(cOrange) { c, x, y, s, p ->
-            p.textSize = s * 0.8f; p.style = Paint.Style.FILL
-            p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            c.drawText("A", x, y - (p.descent() + p.ascent()) / 2f, p)
-        }, "Tugma baloni", "Bosilgan harf kattalashib koʻrinadi", prefs.keyPopup) { prefs.keyPopup = it }
+        switchRow(look, icon3d(R.drawable.ic3d_letters, cOrange), "Tugma baloni", "Bosilgan harf kattalashib koʻrinadi", prefs.keyPopup) { prefs.keyPopup = it }
         separator(look)
-        switchRow(look, tile(cGray) { c, x, y, s, p ->
-            p.textSize = s * 0.52f; p.style = Paint.Style.FILL
-            p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            c.drawText("123", x, y - (p.descent() + p.ascent()) / 2f, p)
-        }, "Raqamlar qatori", null, prefs.numberRow) { prefs.numberRow = it }
+        switchRow(look, icon3d(R.drawable.ic3d_numbers, cGray), "Raqamlar qatori", null, prefs.numberRow) { prefs.numberRow = it }
         separator(look)
-        emojiSegPaint = segmentRow(look, tile(cYellow) { c, x, y, s, p -> Icons.smiley(c, x, y, s, p) }, "Emoji uslubi",
-            listOf("3D", "Tizim", "Shaxsiy"), prefs.emojiStyle, canSelect = { i ->
+        emojiSegPaint = segmentRow(look, icon3d(R.drawable.ic3d_smile, cYellow), "Emoji uslubi",
+            listOf("3D Noto", "Tizim", "Shaxsiy"), prefs.emojiStyle, canSelect = { i ->
                 if (i == 2 && !CustomFont.exists(this)) {
                     toast("Avval shrift faylini yuklang")
                     pickFont()
@@ -231,14 +223,14 @@ class SettingsActivity : Activity() {
                 } else true
             }) { prefs.emojiStyle = it }
         separator(look)
-        switchRow(look, tile(cBlue) { c, x, y, s, p -> Icons.keyboard(c, x, y, s, p) }, "Orqa fonni xiralashtirish",
+        switchRow(look, icon3d(R.drawable.ic3d_sparkles, cBlue), "Orqa fonni xiralashtirish",
             "Tajriba: Android 12+ va telefon qoʻllasa", prefs.blur) { prefs.blur = it }
 
         // SHAXSIY SHRIFT
         val fontSec = section(col, "SHAXSIY SHRIFT",
             "Telefoningizdagi .ttf yoki .otf emoji shriftini tanlang — u klaviaturaning emoji panelida ishlatiladi. " +
                 "Boshqa ilovalarning matn maydonida emoji oʻsha ilovaning shriftida koʻrinadi.")
-        val fontRow = row(fontSec, tile(cIndigo) { c, x, y, s, p -> Icons.font(c, x, y, s, p) }, "TTF fayl yuklash",
+        val fontRow = row(fontSec, icon3d(R.drawable.ic3d_memo, cIndigo), "TTF fayl yuklash",
             fontStatusText(), chevron())
         fontSub = subtitleOf(fontRow)
         fontRow.setOnClickListener { pickFont() }
@@ -258,32 +250,24 @@ class SettingsActivity : Activity() {
 
         // O'LCHAM
         val size = section(col, "OʻLCHAM VA JOYLASHUV", "Klaviatura telefonning pastki tugmalariga tegib qolsa, “Pastdan masofa”ni oshiring.")
-        sliderRow(size, tile(cGreen) { c, x, y, s, p -> Icons.arrowsVertical(c, x, y, s, p) }, "Balandlik",
+        sliderRow(size, icon3d(R.drawable.ic3d_ruler, cGreen), "Balandlik",
             80, 140, prefs.heightPercent, "%") { prefs.heightPercent = it }
         separator(size)
-        sliderRow(size, tile(cGreen) { c, x, y, s, p -> Icons.chevronDown(c, x, y + s * 0.05f, s, p) }, "Pastdan masofa",
+        sliderRow(size, icon3d(R.drawable.ic3d_keyboard, cGreen), "Pastdan masofa",
             0, 48, prefs.bottomOffset, " dp") { prefs.bottomOffset = it }
 
         // YOZISH
         val typing = section(col, "YOZISH", null)
-        switchRow(typing, tile(cPurple) { c, x, y, s, p ->
-            p.textSize = s * 0.62f; p.style = Paint.Style.FILL
-            p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            c.drawText("Aa", x, y - (p.descent() + p.ascent()) / 2f, p)
-        }, "Avtomatik bosh harf", null, prefs.autoCap) { prefs.autoCap = it }
+        switchRow(typing, icon3d(R.drawable.ic3d_letters, cPurple), "Avtomatik bosh harf", null, prefs.autoCap) { prefs.autoCap = it }
         separator(typing)
         switchRow(typing, tile(cPurple) { c, x, y, s, p ->
             p.textSize = s; p.style = Paint.Style.FILL
             c.drawText(".", x, y - (p.descent() + p.ascent()) / 2f - s * 0.12f, p)
         }, "Ikki boʻshliq = nuqta", null, prefs.doubleSpacePeriod) { prefs.doubleSpacePeriod = it }
         separator(typing)
-        switchRow(typing, tile(cPurple) { c, x, y, s, p ->
-            p.textSize = s * 0.5f; p.style = Paint.Style.FILL
-            p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            c.drawText("abc", x, y - (p.descent() + p.ascent()) / 2f, p)
-        }, "Soʻz takliflari", null, prefs.suggestions) { prefs.suggestions = it }
+        switchRow(typing, icon3d(R.drawable.ic3d_bulb, cPurple), "Soʻz takliflari", null, prefs.suggestions) { prefs.suggestions = it }
         separator(typing)
-        switchRow(typing, tile(cYellow) { c, x, y, s, p -> Icons.star(c, x, y, s, p) }, "Soʻzlarni oʻrganish",
+        switchRow(typing, icon3d(R.drawable.ic3d_brain, cYellow), "Soʻzlarni oʻrganish",
             "Siz yozgan soʻzlar takliflarga qoʻshiladi", prefs.learnWords) { prefs.learnWords = it }
         separator(typing)
         segmentRow(typing, tile(cPurple) { c, x, y, s, p ->
@@ -293,12 +277,12 @@ class SettingsActivity : Activity() {
 
         // SEZGI
         val feel = section(col, "TOVUSH VA TEBRANISH", null)
-        switchRow(feel, tile(cRed) { c, x, y, s, p -> Icons.vibrate(c, x, y, s, p) }, "Tebranish", null, prefs.vibrate) { prefs.vibrate = it }
+        switchRow(feel, icon3d(R.drawable.ic3d_vibrate, cRed), "Tebranish", null, prefs.vibrate) { prefs.vibrate = it }
         separator(feel)
-        segmentRow(feel, tile(cRed) { c, x, y, s, p -> Icons.vibrate(c, x, y, s * 0.8f, p) }, "Tebranish kuchi",
+        segmentRow(feel, icon3d(R.drawable.ic3d_vibrate, cRed), "Tebranish kuchi",
             listOf("Yengil", "Oʻrta", "Kuchli"), prefs.vibrateStrength) { prefs.vibrateStrength = it }
         separator(feel)
-        switchRow(feel, tile(cPink) { c, x, y, s, p -> Icons.speaker(c, x, y, s, p) }, "Tugma ovozi", null, prefs.sound) { prefs.sound = it }
+        switchRow(feel, icon3d(R.drawable.ic3d_sound, cPink), "Tugma ovozi", null, prefs.sound) { prefs.sound = it }
 
         // SINOV
         val test = section(col, "SINAB KOʻRING", null)
@@ -322,7 +306,7 @@ class SettingsActivity : Activity() {
             toast("Tozalandi")
         }
         separator(data)
-        actionRow(data, tile(cRed) { c, x, y, s, p -> Icons.clipboard(c, x, y, s, p) }, "Bufer tarixini tozalash", red) {
+        actionRow(data, icon3d(R.drawable.ic3d_clipboard, cRed), "Bufer tarixini tozalash", red) {
             prefs.clips = emptyList()
             toast("Tozalandi")
         }
@@ -333,8 +317,8 @@ class SettingsActivity : Activity() {
         }
 
         // INFO
-        val info = section(col, "INFO", "3D emoji: Microsoft Fluent Emoji (MIT litsenziya)")
-        row(info, tile(cBlue) { c, x, y, s, p -> Icons.keyboard(c, x, y, s, p) }, "MROS Keyboard",
+        val info = section(col, "INFO", "3D emoji va ikonkalar: Google Noto 3D Emoji (SIL OFL 1.1)")
+        row(info, icon3d(R.drawable.ic3d_keyboard, cBlue), "MROS Keyboard",
             "Versiya: ${Updater.currentVersionName(this)}", null)
         separator(info)
         row(info, tile(cBlue) { c, x, y, s, p -> Icons.plane(c, x - s * 0.04f, y, s, p) }, "Telegram kanal",
@@ -355,11 +339,12 @@ class SettingsActivity : Activity() {
             GradientDrawable.Orientation.TL_BR,
             if (dark) intArrayOf(0xFF1E3A5F.toInt(), 0xFF2A1E5C.toInt()) else intArrayOf(0xFF5AC8FA.toInt(), 0xFF5E5CE6.toInt())
         ).apply { cornerRadius = dp(20f).toFloat() }
+        card.elevation = dp(6f).toFloat()
 
         val top = LinearLayout(this)
         top.orientation = LinearLayout.HORIZONTAL
         top.gravity = Gravity.CENTER_VERTICAL
-        top.addView(IconTile(this, 0x33FFFFFF) { c, x, y, s, p -> Icons.keyboard(c, x, y, s, p) })
+        top.addView(Icon3D(this, R.drawable.ic3d_keyboard, 0x55FFFFFF, 52f))
         val texts = LinearLayout(this)
         texts.orientation = LinearLayout.VERTICAL
         texts.setPadding(dp(12f), 0, 0, 0)
@@ -401,9 +386,21 @@ class SettingsActivity : Activity() {
         gravity = Gravity.CENTER
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(0xFF0A3D91.toInt())
-        background = GradientDrawable().apply {
+        // 3D tugma: yuqoridan pastga yaltiroq gradient, oq qirra va soya
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0xFFFFFFFF.toInt(), 0xFFE3ECFF.toInt())).apply {
             cornerRadius = dp(22f).toFloat()
-            setColor(0xF2FFFFFF.toInt())
+            setStroke(maxOf(1, dp(1f)), 0x66FFFFFF)
+        }
+        elevation = dp(4f).toFloat()
+        stateListAnimator = null
+        setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(90).start()
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(160).start()
+            }
+            false
         }
         setOnClickListener { onClick() }
     }
@@ -448,6 +445,9 @@ class SettingsActivity : Activity() {
 
     private fun tile(color: Int, draw: (Canvas, Float, Float, Float, Paint) -> Unit) = IconTile(this, color, draw)
 
+    /** 3D ikonka (Noto 3D) */
+    private fun icon3d(res: Int, tint: Int) = Icon3D(this, res, tint)
+
     private fun section(parent: LinearLayout, title: String, footer: String?): LinearLayout {
         parent.addView(TextView(this).apply {
             text = title
@@ -458,10 +458,14 @@ class SettingsActivity : Activity() {
         val card = LinearLayout(this)
         card.orientation = LinearLayout.VERTICAL
         card.background = GradientDrawable().apply {
-            cornerRadius = dp(12f).toFloat()
+            cornerRadius = dp(18f).toFloat()
             setColor(cardColor)
+            setStroke(maxOf(1, dp(0.5f)), if (dark) 0x22FFFFFF else 0x0F000000)
         }
-        parent.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        card.elevation = dp(3f).toFloat()
+        parent.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            leftMargin = dp(2f); rightMargin = dp(2f)
+        })
         if (footer != null) {
             parent.addView(TextView(this).apply {
                 text = footer
@@ -477,7 +481,7 @@ class SettingsActivity : Activity() {
         val v = View(this)
         v.setBackgroundColor(sepColor)
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxOf(1, dp(0.5f)))
-        lp.leftMargin = dp(58f)
+        lp.leftMargin = dp(64f)
         parent.addView(v, lp)
     }
 
@@ -836,6 +840,13 @@ class SettingsActivity : Activity() {
             "Shift’ni ikki marta tez bosing.")
         guideTip(box, cYellow, { c, x, y, s, p -> Icons.smiley(c, x, y, s, p) }, "Emoji",
             "😊 tugmasi. Emoji ustida bosib turing — teri rangi. Tepada — qidiruv.")
+        guideTip(box, cGray, { c, x, y, s, p -> Icons.menu(c, x, y, s, p) }, "☰ Menyu",
+            "Yuqoridagi ☰ yoki 😊 tugmasini bosib turing — mavzu, ovoz, tebranish, tillar.")
+        guideTip(box, cGreen, { c, x, y, s, p ->
+            p.textSize = s * 0.52f; p.style = Paint.Style.FILL
+            p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            c.drawText("123", x, y - (p.descent() + p.ascent()) / 2f, p)
+        }, "Raqamlar", "?123 → 123: katta raqam paneli (1 2 3 … * 0 #).")
         guideTip(box, cOrange, { c, x, y, s, p -> Icons.clipboard(c, x, y, s, p) }, "Bufer",
             "Yuqoridagi 📋 — nusxa olingan matnlar. Bosib turing — oʻchirish.")
         guideTip(box, cIndigo, { c, x, y, s, p -> Icons.font(c, x, y, s, p) }, "Shaxsiy shrift",
@@ -886,9 +897,11 @@ class SettingsActivity : Activity() {
     companion object {
         private const val REQ_FONT = 71
         private const val REQ_NOTIF = 72
-        private const val WHATS_NEW = "• Ilova ichidan yangilanish va bildirishnomalar\n" +
-            "• Shaxsiy shrift (TTF) yuklash\n" +
-            "• Qoʻllanma oynasi\n" +
-            "• Info: Telegram kanal va muallif"
+        private const val WHATS_NEW = "• ?123 → “123”: telefon teruvchisi kabi katta raqamlar, pastida boʻsh joy\n" +
+            "• ☰ menyu: mavzu (Tizim/Oq/Qora), ovoz, tebranish va boshqa sozlamalar — klaviaturaning oʻzida\n" +
+            "• Emoji tugmasini bosib turing — sozlamalar menyusi\n" +
+            "• Google Noto 3D emoji; uslub: 3D Noto / Tizim / Shaxsiy\n" +
+            "• Tezroq yozish: takliflar yozish toʻxtaganda hisoblanadi, aniqroq tebranish\n" +
+            "• Ilova dizayni: 3D ikonkalar va tugmalar"
     }
 }

@@ -157,3 +157,81 @@ class SpinTile(
         postInvalidateOnAnimation()
     }
 }
+
+/**
+ * 3D ikonka (Google Noto 3D emoji, yuqori sifatli 256px rasm): yengil shisha fon,
+ * rangli yaltirash va yumshoq soya bilan. spin = aylanib turadi (yangilanish tekshirilayotganda tez).
+ */
+class Icon3D(
+    context: Context,
+    private val resId: Int,
+    private val tint: Int,
+    private val sizeDp: Float = 36f,
+    private val spin: Boolean = false,
+) : View(context) {
+    private val density = resources.displayMetrics.density
+    private val rect = RectF()
+    private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val dst = RectF()
+    private var angle = 0f
+    private var last = 0L
+    var fast = false
+
+    private val bitmap: android.graphics.Bitmap? by lazy {
+        cache.getOrPut(resId) {
+            try {
+                android.graphics.BitmapFactory.decodeResource(resources, resId)
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val s = (sizeDp * density).toInt()
+        setMeasuredDimension(s, s)
+    }
+
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat()
+        val r = w * 0.3f
+        rect.set(0f, 0f, w, w)
+        // shisha fon: rang tusidagi gradient
+        val a = (tint ushr 24).coerceAtMost(255)
+        val top = (tint and 0x00FFFFFF) or (minOf(255, a / 3 + 40) shl 24)
+        val bottom = (tint and 0x00FFFFFF) or (minOf(255, a / 6 + 18) shl 24)
+        bg.shader = LinearGradient(0f, 0f, 0f, w, top, bottom, Shader.TileMode.CLAMP)
+        c.drawRoundRect(rect, r, r, bg)
+        rim.strokeWidth = density
+        rim.shader = LinearGradient(0f, 0f, 0f, w, 0x99FFFFFF.toInt(), 0x1AFFFFFF, Shader.TileMode.CLAMP)
+        rect.inset(density / 2f, density / 2f)
+        c.drawRoundRect(rect, r, r, rim)
+
+        val b = bitmap ?: return
+        val pad = w * 0.12f
+        // yumshoq soya
+        shadowPaint.color = 0x26000000
+        c.drawOval(w * 0.24f, w * 0.8f, w * 0.76f, w * 0.92f, shadowPaint)
+        if (spin) {
+            val now = SystemClock.uptimeMillis()
+            val dt = if (last == 0L) 0f else ((now - last) / 1000f).coerceIn(0f, 0.05f)
+            last = now
+            angle = (angle + dt * (if (fast) 420f else 40f)) % 360f
+            c.save()
+            c.rotate(angle, w / 2f, w / 2f)
+        }
+        dst.set(pad, pad - w * 0.03f, w - pad, w - pad - w * 0.03f)
+        c.drawBitmap(b, null, dst, bmpPaint)
+        if (spin) {
+            c.restore()
+            postInvalidateOnAnimation()
+        }
+    }
+
+    companion object {
+        private val cache = HashMap<Int, android.graphics.Bitmap?>()
+    }
+}

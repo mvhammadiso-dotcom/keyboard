@@ -33,6 +33,13 @@ class Feedback(context: Context, private val prefs: Prefs) {
         try {
             if (!v.hasVibrator()) return
             val strength = prefs.vibrateStrength
+            // Android 10+: tizimning tayyor "tick/click" effektlari — qisqa va aniq, tez yozishda chalkashmaydi
+            // (yengil rejimda ba'zi telefonlarda TICK sezilmaydi — u uchun oddiy qisqa tebranish qoladi)
+            if (Build.VERSION.SDK_INT >= 29 && strength > 0) {
+                val id = if (strength >= 2) VibrationEffect.EFFECT_HEAVY_CLICK else VibrationEffect.EFFECT_CLICK
+                v.vibrate(VibrationEffect.createPredefined(id))
+                return
+            }
             val ms = longArrayOf(9L, 14L, 22L)[strength.coerceIn(0, 2)]
             val amp = intArrayOf(70, 150, 255)[strength.coerceIn(0, 2)]
             val effect = if (v.hasAmplitudeControl()) {

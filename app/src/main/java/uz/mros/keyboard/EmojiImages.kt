@@ -12,7 +12,7 @@ import android.util.LruCache
 import java.util.concurrent.Executors
 
 /**
- * 3D emoji rasmlari (Microsoft Fluent Emoji, MIT litsenziya).
+ * 3D emoji rasmlari (Google Noto 3D Emoji, SIL OFL 1.1).
  * GitHub build paytida assets/emoji3d/ ga WebP qilib joylanadi. Yo'q bo'lsa — tizim emojisi ishlatiladi.
  */
 object EmojiImages {

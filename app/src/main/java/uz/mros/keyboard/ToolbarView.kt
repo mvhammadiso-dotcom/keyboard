@@ -30,9 +30,10 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
         const val ACTION_BACK = 5
         const val ACTION_CLEAR_CLIPS = 6
         const val ACTION_LANG = 7
+        const val ACTION_MENU = 8
     }
 
-    enum class Mode { NORMAL, CLIPBOARD }
+    enum class Mode { NORMAL, CLIPBOARD, MENU }
 
     private val density = resources.displayMetrics.density
     private fun dp(v: Float) = v * density
@@ -83,6 +84,11 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                 items.add(Item(ACTION_BACK, RectF(dp(4f), 0f, dp(4f) + btn * 2.6f, h)))
                 items.add(Item(ACTION_CLEAR_CLIPS, RectF(w - dp(4f) - btn, 0f, w - dp(4f), h)))
             }
+            mode == Mode.MENU -> {
+                items.add(Item(ACTION_BACK, RectF(dp(4f), 0f, dp(4f) + btn * 3.4f, h)))
+                items.add(Item(ACTION_THEME, RectF(w - dp(8f) - btn * 2, 0f, w - dp(8f) - btn, h)))
+                items.add(Item(ACTION_HIDE, RectF(w - dp(6f) - btn, 0f, w - dp(6f), h)))
+            }
             showingSuggestions() -> {
                 val slotW = w / 3f
                 val t = typed ?: ""
@@ -94,7 +100,8 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
             }
             else -> {
                 var x = dp(6f)
-                for (a in intArrayOf(ACTION_SETTINGS, ACTION_CLIPBOARD)) {
+                // ☰ menyu (mavzu, ovoz, tebranish, sozlamalar) + bufer
+                for (a in intArrayOf(ACTION_MENU, ACTION_CLIPBOARD)) {
                     items.add(Item(a, RectF(x, 0f, x + btn, h)))
                     x += btn + dp(2f)
                 }
@@ -103,7 +110,6 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                     items.add(Item(ACTION_LANG, RectF(x, 0f, x + chipW, h)))
                 }
                 items.add(Item(ACTION_HIDE, RectF(w - dp(6f) - btn, 0f, w - dp(6f), h)))
-                items.add(Item(ACTION_THEME, RectF(w - dp(8f) - btn * 2, 0f, w - dp(8f) - btn, h)))
             }
         }
     }
@@ -125,6 +131,7 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
             val cx = it.rect.centerX()
             when (it.action) {
                 ACTION_SETTINGS -> Icons.gear(c, cx, cy, s, iconPaint)
+                ACTION_MENU -> Icons.menu(c, cx, cy, s, iconPaint)
                 ACTION_CLIPBOARD -> Icons.clipboard(c, cx, cy, s, iconPaint)
                 ACTION_THEME -> Icons.theme(c, cx, cy, s, iconPaint, host.themeMode)
                 ACTION_HIDE -> Icons.chevronDown(c, cx, cy, s, iconPaint)
@@ -142,7 +149,7 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                 ACTION_BACK -> {
                     Icons.chevronLeft(c, it.rect.left + dp(16f), cy, s, iconPaint)
                     boldPaint.textAlign = Paint.Align.LEFT
-                    c.drawText("Bufer", it.rect.left + dp(30f), cy - (boldPaint.descent() + boldPaint.ascent()) / 2f, boldPaint)
+                    c.drawText(if (mode == Mode.MENU) "Sozlamalar" else "Bufer", it.rect.left + dp(30f), cy - (boldPaint.descent() + boldPaint.ascent()) / 2f, boldPaint)
                     boldPaint.textAlign = Paint.Align.CENTER
                 }
                 0 -> {

@@ -48,6 +48,8 @@ class GlassTheme(val dark: Boolean, val density: Float) {
     val textSecondary: Int = if (dark) 0x99FFFFFF.toInt() else 0x8C0E0F11.toInt()
     val textAccent: Int = 0xFFFFFFFF.toInt()
     val accent: Int = 0xFF0A84FF.toInt()
+    /** Raqam ostidagi harflar (telefon teruvchisi kabi yashil-kulrang) */
+    val subAccent: Int = if (dark) 0xFF9CC7A9.toInt() else 0xFF7FA98C.toInt()
     val divider: Int = if (dark) 0x33FFFFFF else 0x2E000000
     val icon: Int = if (dark) 0xE6FFFFFF.toInt() else 0xD91C1D21.toInt()
     val rippleColor: Int = if (dark) 0xC79BE6FF.toInt() else 0xB34FB8F5.toInt()

@@ -12,9 +12,16 @@ enum class Lang(val code: String, val label: String, val lettersLabel: String) {
     }
 }
 
-enum class KeyType { CHAR, SHIFT, BACKSPACE, SPACE, ENTER, SYMBOLS, SYMBOLS2, LETTERS, EMOJI, GLOBE, SPACER }
+enum class KeyType { CHAR, SHIFT, BACKSPACE, SPACE, ENTER, SYMBOLS, SYMBOLS2, LETTERS, EMOJI, GLOBE, SPACER, NUMBERS }
 
-enum class LayoutKind { LETTERS, SYMBOLS, SYMBOLS2, NUMPAD }
+enum class LayoutKind {
+    LETTERS, SYMBOLS, SYMBOLS2, NUMPAD,
+    /** Telefon raqam teruvchisi kabi katta raqamlar (1 2 3 / 4 5 6 / 7 8 9 / * 0 #) */
+    NUMBERS;
+
+    /** Katta tugmali raqam paneli (balon chiqmaydi) */
+    val isPad: Boolean get() = this == NUMPAD || this == NUMBERS
+}
 
 /** Maydon turi: oddiy, email, havola, parol */
 enum class FieldVariant { NORMAL, EMAIL, URL, PASSWORD }
@@ -28,6 +35,8 @@ class Key(
     val hint: String? = null,
     /** Harf tugmasi (shift ta'sir qiladi) */
     val isLetter: Boolean = false,
+    /** Raqam ostidagi kichik yozuv (telefon klaviaturasidagi ABC, DEF ...) */
+    val sub: String? = null,
 ) {
     val rect = RectF()
     val isFunctional: Boolean
@@ -88,7 +97,17 @@ object Layouts {
         LayoutKind.SYMBOLS -> symbols(lang, o)
         LayoutKind.SYMBOLS2 -> symbols2(lang, o)
         LayoutKind.NUMPAD -> numpad(lang)
+        LayoutKind.NUMBERS -> numbers(lang, o)
     }
+
+    /** Telefon raqam teruvchisidagi harflar */
+    private val dialSubs = mapOf(
+        "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL",
+        "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ", "0" to "+",
+    )
+
+    private fun dial(d: String, vararg alts: String) =
+        Key(KeyType.CHAR, d, d, 1f, alts.toList(), sub = dialSubs[d])
 
     private fun letterKey(ch: String, digit: String?, extra: List<String>): Key {
         val alts = ArrayList<String>()
@@ -167,11 +186,15 @@ object Layouts {
         return KeyboardLayout(LayoutKind.LETTERS, lang, rows)
     }
 
-    private fun bottomRow(switchType: KeyType, switchLabel: String, lang: Lang, o: LayoutOptions): Row {
+    private fun bottomRow(
+        switchType: KeyType, switchLabel: String, lang: Lang, o: LayoutOptions,
+        second: Key = Key(KeyType.EMOJI, width = 1.1f),
+    ): Row {
         // iOS/Gboard kabi: [?123] [😊] [,] [ bo'shliq ] [.] [⏎]  — til almashtirish: bo'shliqni bosib turish
+        // Emoji (stiker) tugmasini bosib turish — klaviatura ichidagi sozlamalar menyusi
         val keys = ArrayList<Key>()
         keys.add(Key(switchType, switchLabel, width = 1.45f))
-        keys.add(Key(KeyType.EMOJI, width = 1.1f))
+        keys.add(second)
         when (o.variant) {
             FieldVariant.EMAIL -> keys.add(Key(KeyType.CHAR, "@", "@", 1f, listOf(".com", ".uz", ".ru", "_", "-")))
             FieldVariant.URL -> keys.add(Key(KeyType.CHAR, "/", "/", 1f, listOf(".com", ".uz", ":", "_", "-")))
@@ -200,7 +223,8 @@ object Layouts {
             Key(KeyType.SPACER, width = 0.2f),
             Key(KeyType.BACKSPACE, width = 1.3f),
         )))
-        rows.add(bottomRow(KeyType.LETTERS, lang.lettersLabel, lang, o))
+        // ?123 bosilganda: stiker o'rnida "123" — katta raqamlar paneli
+        rows.add(bottomRow(KeyType.LETTERS, lang.lettersLabel, lang, o, Key(KeyType.NUMBERS, "123", width = 1.1f)))
         return KeyboardLayout(LayoutKind.SYMBOLS, lang, rows)
     }
 
@@ -217,17 +241,31 @@ object Layouts {
             Key(KeyType.SPACER, width = 0.2f),
             Key(KeyType.BACKSPACE, width = 1.3f),
         )))
-        rows.add(bottomRow(KeyType.LETTERS, lang.lettersLabel, lang, o))
+        rows.add(bottomRow(KeyType.LETTERS, lang.lettersLabel, lang, o, Key(KeyType.NUMBERS, "123", width = 1.1f)))
         return KeyboardLayout(LayoutKind.SYMBOLS2, lang, rows)
+    }
+
+    /** Katta raqamlar: telefon teruvchisi ko'rinishida, eng pastda bo'shliq bilan */
+    private fun numbers(lang: Lang, o: LayoutOptions): KeyboardLayout {
+        fun n(s: String, vararg alts: String) = Key(KeyType.CHAR, s, s, 1f, alts.toList())
+        val rows = listOf(
+            Row(listOf(dial("1", "¹", "½", "¼"), dial("2", "²"), dial("3", "³", "¾"), n("-", "–", "—", "_"))),
+            Row(listOf(dial("4"), dial("5"), dial("6"), n("+", "±"))),
+            Row(listOf(dial("7"), dial("8"), dial("9"), Key(KeyType.BACKSPACE))),
+            Row(listOf(n("*", "×", "÷", "^"), dial("0", "+", "⁰"), n("#", "№", "%"), n("/", "=", "(", ")", ":"))),
+            bottomRow(KeyType.LETTERS, lang.lettersLabel, lang, o, Key(KeyType.SYMBOLS, "#+=", width = 1.1f)),
+        )
+        return KeyboardLayout(LayoutKind.NUMBERS, lang, rows)
     }
 
     private fun numpad(lang: Lang): KeyboardLayout {
         fun n(s: String, vararg alts: String) = Key(KeyType.CHAR, s, s, 1f, alts.toList())
         val rows = listOf(
-            Row(listOf(n("1"), n("2"), n("3"), n("-", "/", "(", ")"))),
-            Row(listOf(n("4"), n("5"), n("6"), n("+", "*", "#", "="))),
-            Row(listOf(n("7"), n("8"), n("9"), Key(KeyType.BACKSPACE))),
-            Row(listOf(Key(KeyType.SYMBOLS, "!?#"), n("0", "+"), n(".", ",", ":"), Key(KeyType.ENTER))),
+            Row(listOf(dial("1"), dial("2"), dial("3"), n("-", "/", "(", ")"))),
+            Row(listOf(dial("4"), dial("5"), dial("6"), n("+", "*", "#", "="))),
+            Row(listOf(dial("7"), dial("8"), dial("9"), Key(KeyType.BACKSPACE))),
+            Row(listOf(Key(KeyType.SYMBOLS, "!?#"), dial("0", "+"), n(".", ",", ":"), Key(KeyType.ENTER))),
+            Row(listOf(n("*"), Key(KeyType.SPACE, " ", " ", 2f), n("#"))),
         )
         return KeyboardLayout(LayoutKind.NUMPAD, lang, rows)
     }
