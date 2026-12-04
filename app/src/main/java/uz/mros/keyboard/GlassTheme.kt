@@ -19,44 +19,47 @@ class GlassTheme(val dark: Boolean, val density: Float) {
     fun dp(v: Float) = v * density
 
     // --- Orqa fon ---
-    val bgTop: Int = if (dark) 0xFF26272C.toInt() else 0xFFE4E7EE.toInt()
-    val bgBottom: Int = if (dark) 0xFF17181B.toInt() else 0xFFD0D4DC.toInt()
+    // Qorongʻi: AMOLED — toza qora fon (piksellar oʻchadi), grafit tugmalar.
+    // Yorugʻ: oddiy oq — oppoq tugmalar, ostida yumshoq soya (3D).
+    val bgTop: Int = if (dark) 0xFF000000.toInt() else 0xFFF3F4F7.toInt()
+    val bgBottom: Int = if (dark) 0xFF000000.toInt() else 0xFFEBEDF1.toInt()
     /** Xiralashtirish (blur) yoqilganda shaffof tus */
-    val blurTint: Int = if (dark) 0x8C1C1D20.toInt() else 0x99E9EBEF.toInt()
-    private val blobCyan = if (dark) 0x405AC8FA else 0x4D5AC8FA
-    private val blobViolet = if (dark) 0x478E6CFF else 0x3D8E6CFF
-    private val blobWhite = if (dark) 0x14FFFFFF else 0x73FFFFFF
-    private val glowColors = if (dark) intArrayOf(0xD95AC8FA.toInt(), 0xD99B7BFF.toInt(), 0xCC64D2FF.toInt())
-    else intArrayOf(0xCC3FB6F5.toInt(), 0xB38E6CFF.toInt(), 0xB34FC3F7.toInt())
+    val blurTint: Int = if (dark) 0xE6000000.toInt() else 0xE6F3F4F7.toInt()
+    // rangli dog'lar yo'q — toza, premium fon
+    private val blobCyan = 0
+    private val blobViolet = 0
+    private val blobWhite = 0
+    private val glowColors = if (dark) intArrayOf(0x8C5AC8FA.toInt(), 0x809B7BFF.toInt(), 0x8064D2FF.toInt())
+    else intArrayOf(0x593FB6F5, 0x4D8E6CFF, 0x4D4FC3F7)
 
-    // --- Tugmalar (shaffof shisha) ---
-    private val charTop = if (dark) 0x57FFFFFF else 0xE0FFFFFF.toInt()
-    private val charBottom = if (dark) 0x33FFFFFF else 0xB8FFFFFF.toInt()
-    private val funcTop = if (dark) 0x30FFFFFF else 0x73FFFFFF
-    private val funcBottom = if (dark) 0x1AFFFFFF else 0x4DFFFFFF
+    // --- Tugmalar ---
+    private val charTop = if (dark) 0xFF2B2B2F.toInt() else 0xFFFFFFFF.toInt()
+    private val charBottom = if (dark) 0xFF1F1F22.toInt() else 0xFFFAFAFC.toInt()
+    private val funcTop = if (dark) 0xFF18181B.toInt() else 0xFFE2E5EA.toInt()
+    private val funcBottom = if (dark) 0xFF111113.toInt() else 0xFFD8DBE1.toInt()
     private val accentTop = 0xFF4FB0FF.toInt()
     private val accentBottom = 0xFF0A6CFF.toInt()
-    private val rimTop = if (dark) 0x8CFFFFFF.toInt() else 0xFFFFFFFF.toInt()
-    private val rimMid = if (dark) 0x0DFFFFFF else 0x1AFFFFFF
-    private val rimBottom = if (dark) 0x40FFFFFF else 0x99FFFFFF.toInt()
-    private val highlight = if (dark) 0x33FFFFFF else 0x8CFFFFFF.toInt()
-    val shadow: Int = if (dark) 0x80000000.toInt() else 0x2B1B2440
-    val pressedChar: Int = if (dark) 0x38FFFFFF else 0x14000000
-    val pressedFunc: Int = if (dark) 0x40FFFFFF else 0x99FFFFFF.toInt()
+    private val rimTop = if (dark) 0x40FFFFFF else 0xFFFFFFFF.toInt()
+    private val rimMid = if (dark) 0x0AFFFFFF else 0x00FFFFFF
+    private val rimBottom = if (dark) 0x14FFFFFF else 0x12000000
+    private val highlight = if (dark) 0x14FFFFFF else 0x00FFFFFF
+    val shadow: Int = if (dark) 0xFF000000.toInt() else 0x2E2A3140
+    val pressedChar: Int = if (dark) 0x2EFFFFFF else 0x1A000000
+    val pressedFunc: Int = if (dark) 0x33FFFFFF else 0x14000000
 
-    val text: Int = if (dark) 0xFFFFFFFF.toInt() else 0xFF0E0F11.toInt()
-    val textSecondary: Int = if (dark) 0x99FFFFFF.toInt() else 0x8C0E0F11.toInt()
+    val text: Int = if (dark) 0xFFF5F5F7.toInt() else 0xFF111214.toInt()
+    val textSecondary: Int = if (dark) 0x8CFFFFFF.toInt() else 0x80111214.toInt()
     val textAccent: Int = 0xFFFFFFFF.toInt()
     val accent: Int = 0xFF0A84FF.toInt()
     /** Raqam ostidagi harflar (telefon teruvchisi kabi yashil-kulrang) */
     val subAccent: Int = if (dark) 0xFF9CC7A9.toInt() else 0xFF7FA98C.toInt()
-    val divider: Int = if (dark) 0x33FFFFFF else 0x2E000000
-    val icon: Int = if (dark) 0xE6FFFFFF.toInt() else 0xD91C1D21.toInt()
-    val rippleColor: Int = if (dark) 0xC79BE6FF.toInt() else 0xB34FB8F5.toInt()
+    val divider: Int = if (dark) 0x26FFFFFF else 0x1F000000
+    val icon: Int = if (dark) 0xEBFFFFFF.toInt() else 0xE0111214.toInt()
+    val rippleColor: Int = if (dark) 0x8CFFFFFF.toInt() else 0x664FB8F5
 
     // --- Popup / balon ---
-    private val bubbleTop = if (dark) 0xF2707176.toInt() else 0xFAFFFFFF.toInt()
-    private val bubbleBottom = if (dark) 0xF25B5C61.toInt() else 0xF5F3F5F8.toInt()
+    private val bubbleTop = if (dark) 0xFF3A3A3F.toInt() else 0xFFFFFFFF.toInt()
+    private val bubbleBottom = if (dark) 0xFF2C2C31.toInt() else 0xFFF6F7F9.toInt()
 
     enum class Fill { CHAR, FUNC, ACCENT, BUBBLE, PILL }
 
@@ -85,7 +88,7 @@ class GlassTheme(val dark: Boolean, val density: Float) {
     )
     // diagonal yaltirash (chap yuqori burchakdan)
     private val glareShader = LinearGradient(
-        0f, 0f, 1f, 1f, intArrayOf(if (dark) 0x26FFFFFF else 0x66FFFFFF, 0x00FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.38f, 1f),
+        0f, 0f, 1f, 1f, intArrayOf(if (dark) 0x0FFFFFFF else 0x00FFFFFF, 0x00FFFFFF, 0x00FFFFFF), floatArrayOf(0f, 0.38f, 1f),
         Shader.TileMode.CLAMP
     )
 
@@ -221,7 +224,7 @@ class GlassTheme(val dark: Boolean, val density: Float) {
             }
         }
         val shs = blobShaders
-        if (shs != null) {
+        if (shs != null && (blobCyan or blobViolet or blobWhite) != 0) {
             for (i in 0 until 3) {
                 glowPaint.shader = shs[i]
                 c.drawCircle(blobSpecs[i * 3], blobSpecs[i * 3 + 1], blobSpecs[i * 3 + 2], glowPaint)
@@ -229,7 +232,7 @@ class GlassTheme(val dark: Boolean, val density: Float) {
             glowPaint.shader = null
         }
         // yuqori yaltiroq chiziq (shisha qirrasi)
-        bgPaint.color = if (dark) 0x33FFFFFF else 0xCCFFFFFF.toInt()
+        bgPaint.color = if (dark) 0x1FFFFFFF else 0x14000000
         c.drawRect(0f, 0f, fw, maxOf(1f, density * 0.9f), bgPaint)
     }
 
