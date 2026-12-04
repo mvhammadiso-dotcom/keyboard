@@ -60,8 +60,11 @@ class Feedback(context: Context, private val prefs: Prefs) {
             KeyType.ENTER -> AudioManager.FX_KEYPRESS_RETURN
             else -> AudioManager.FX_KEYPRESS_STANDARD
         }
+        // 0..100% → 0..1 (50% ≈ tizimning odatiy tugma ovozi, 100% — ikki barobar baland)
+        val vol = prefs.soundVolume.coerceIn(0, 100) / 100f
+        if (vol <= 0f) return
         try {
-            a.playSoundEffect(fx, -1f)
+            a.playSoundEffect(fx, vol)
         } catch (_: Exception) {
         }
     }

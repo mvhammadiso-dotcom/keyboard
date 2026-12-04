@@ -14,7 +14,10 @@ import android.graphics.Shader
  * Tugmalar shaffof shisha: orqadagi rangli yorug'lik ular orqali ko'rinadi,
  * yuqori va pastki qirralari yaltiraydi (shisha qalinligi), ustida diagonal yaltirash bor.
  */
-class GlassTheme(val dark: Boolean, val density: Float) {
+class GlassTheme(val dark: Boolean, val density: Float, val photo: Boolean = false) {
+
+    /** Fon rasmi bo'lsa tugmalar biroz shaffof — rasm ular orqali ham ko'rinadi */
+    private fun keyAlpha(c: Int, a: Int): Int = if (photo) (c and 0x00FFFFFF) or (a shl 24) else c
 
     fun dp(v: Float) = v * density
 
@@ -33,10 +36,10 @@ class GlassTheme(val dark: Boolean, val density: Float) {
     else intArrayOf(0x593FB6F5, 0x4D8E6CFF, 0x4D4FC3F7)
 
     // --- Tugmalar ---
-    private val charTop = if (dark) 0xFF2B2B2F.toInt() else 0xFFFFFFFF.toInt()
-    private val charBottom = if (dark) 0xFF1F1F22.toInt() else 0xFFFAFAFC.toInt()
-    private val funcTop = if (dark) 0xFF18181B.toInt() else 0xFFE2E5EA.toInt()
-    private val funcBottom = if (dark) 0xFF111113.toInt() else 0xFFD8DBE1.toInt()
+    private val charTop = keyAlpha(if (dark) 0xFF2B2B2F.toInt() else 0xFFFFFFFF.toInt(), if (dark) 0xB8 else 0xD9)
+    private val charBottom = keyAlpha(if (dark) 0xFF1F1F22.toInt() else 0xFFFAFAFC.toInt(), if (dark) 0xB8 else 0xD9)
+    private val funcTop = keyAlpha(if (dark) 0xFF18181B.toInt() else 0xFFE2E5EA.toInt(), if (dark) 0x99 else 0xB3)
+    private val funcBottom = keyAlpha(if (dark) 0xFF111113.toInt() else 0xFFD8DBE1.toInt(), if (dark) 0x99 else 0xB3)
     private val accentTop = 0xFF4FB0FF.toInt()
     private val accentBottom = 0xFF0A6CFF.toInt()
     private val rimTop = if (dark) 0x40FFFFFF else 0xFFFFFFFF.toInt()

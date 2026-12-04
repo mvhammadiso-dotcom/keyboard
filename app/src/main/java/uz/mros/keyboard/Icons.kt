@@ -489,4 +489,34 @@ object Icons {
             c.drawLine(cx - 0.17f * s, cy + 0.08f * s, cx + 0.17f * s, cy + 0.08f * s, p)
         }
     }
+
+    /** Tarjimon: "文" va "A" ikki kartochkada */
+    fun translate(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            oval.set(cx - 0.5f * s, cy - 0.46f * s, cx + 0.06f * s, cy + 0.1f * s)
+            c.drawRoundRect(oval, 0.1f * s, 0.1f * s, p)
+            // ikkinchi kartochka (birinchisining ostidan chiqib turadi)
+            path.reset()
+            path.moveTo(cx + 0.06f * s, cy - 0.12f * s)
+            path.lineTo(cx + 0.4f * s, cy - 0.12f * s)
+            path.quadTo(cx + 0.5f * s, cy - 0.12f * s, cx + 0.5f * s, cy - 0.02f * s)
+            path.lineTo(cx + 0.5f * s, cy + 0.38f * s)
+            path.quadTo(cx + 0.5f * s, cy + 0.48f * s, cx + 0.4f * s, cy + 0.48f * s)
+            path.lineTo(cx - 0.04f * s, cy + 0.48f * s)
+            path.quadTo(cx - 0.14f * s, cy + 0.48f * s, cx - 0.14f * s, cy + 0.38f * s)
+            path.lineTo(cx - 0.14f * s, cy + 0.1f * s)
+            c.drawPath(path, p)
+        }
+        fill(p) {
+            val oldSize = p.textSize
+            val oldAlign = p.textAlign
+            p.textAlign = Paint.Align.CENTER
+            p.textSize = 0.4f * s
+            c.drawText("文", cx - 0.22f * s, cy - 0.18f * s - (p.descent() + p.ascent()) / 2f, p)
+            p.textSize = 0.42f * s
+            c.drawText("A", cx + 0.18f * s, cy + 0.18f * s - (p.descent() + p.ascent()) / 2f, p)
+            p.textSize = oldSize
+            p.textAlign = oldAlign
+        }
+    }
 }

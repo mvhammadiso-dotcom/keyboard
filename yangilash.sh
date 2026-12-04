@@ -64,7 +64,7 @@ if git diff --cached --quiet; then
     exit 0
 fi
 
-git commit -q -m "MROS Keyboard 10.5: 14 til, AMOLED/oq mavzu, 3D shisha ikonka"
+git commit -q -m "MROS Keyboard yangilanishi ($(date +%Y-%m-%d))"
 
 echo "== GitHub'ga yuborilmoqda =="
 git push "$URL" "HEAD:$BRANCH"

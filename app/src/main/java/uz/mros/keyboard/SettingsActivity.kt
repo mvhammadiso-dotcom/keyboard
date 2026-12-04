@@ -65,6 +65,7 @@ class SettingsActivity : Activity() {
     private var updateSub: TextView? = null
     private var updateTile: Icon3D? = null
     private var fontSub: TextView? = null
+    private var bgSub: TextView? = null
     private var emojiSegPaint: ((Int) -> Unit)? = null
     private var checking = false
     private var installing = false
@@ -226,6 +227,28 @@ class SettingsActivity : Activity() {
         switchRow(look, icon3d(R.drawable.ic3d_sparkles, cBlue), "Orqa fonni xiralashtirish",
             "Tajriba: Android 12+ va telefon qoʻllasa", prefs.blur) { prefs.blur = it }
 
+        // FON RASMI
+        val bgSec = section(col, "FON RASMI",
+            "Galereyadan istalgan rasmni klaviatura foniga qoʻying. “Parda” harflar yaxshi koʻrinishi uchun rasmni qoraytiradi (oq mavzuda — oqartiradi).")
+        val bgRow = row(bgSec, icon3d(R.drawable.ic3d_palette, cPurple), "Rasm tanlash", bgStatusText(), chevron())
+        bgSub = subtitleOf(bgRow)
+        bgRow.setOnClickListener { pickBackground() }
+        separator(bgSec)
+        sliderRow(bgSec, icon3d(R.drawable.ic3d_moon, cIndigo), "Parda", 0, 80, prefs.bgDim, "%") { prefs.bgDim = it }
+        separator(bgSec)
+        switchRow(bgSec, icon3d(R.drawable.ic3d_drop, cTeal), "Rasmni xiralashtirish", null, prefs.bgBlur) { prefs.bgBlur = it }
+        separator(bgSec)
+        actionRow(bgSec, tile(cRed) { c, x, y, s, p -> Icons.trash(c, x, y, s, p) }, "Fon rasmini olib tashlash", red) {
+            if (!KeyboardBackground.exists(this)) {
+                toast("Fon rasmi qoʻyilmagan")
+                return@actionRow
+            }
+            KeyboardBackground.remove(this)
+            prefs.bgStamp = 0L
+            bgSub?.text = bgStatusText()
+            toast("Olib tashlandi")
+        }
+
         // SHAXSIY SHRIFT
         val fontSec = section(col, "SHAXSIY SHRIFT",
             "Telefoningizdagi .ttf yoki .otf emoji shriftini tanlang — u klaviaturaning emoji panelida ishlatiladi. " +
@@ -283,6 +306,9 @@ class SettingsActivity : Activity() {
             listOf("Yengil", "Oʻrta", "Kuchli"), prefs.vibrateStrength) { prefs.vibrateStrength = it }
         separator(feel)
         switchRow(feel, icon3d(R.drawable.ic3d_sound, cPink), "Tugma ovozi", null, prefs.sound) { prefs.sound = it }
+        separator(feel)
+        sliderRow(feel, icon3d(R.drawable.ic3d_sound, cPink), "Ovoz balandligi",
+            10, 100, prefs.soundVolume, "%") { prefs.soundVolume = it }
 
         // SINOV
         val test = section(col, "SINAB KOʻRING", null)
@@ -676,10 +702,45 @@ class SettingsActivity : Activity() {
         }
     }
 
+    // ======================= fon rasmi =======================
+
+    private fun bgStatusText(): String =
+        if (KeyboardBackground.exists(this) && prefs.bgStamp != 0L) "Rasm qoʻyilgan · oʻzgartirish" else "Rasm tanlanmagan"
+
+    private fun pickBackground() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+        try {
+            startActivityForResult(i, REQ_BG)
+        } catch (_: Exception) {
+            toast("Rasm tanlash oynasini ochib boʻlmadi")
+        }
+    }
+
+    private fun importBackground(uri: Uri) {
+        bgSub?.text = "Yuklanmoqda…"
+        Thread {
+            val err = KeyboardBackground.import(this, uri)
+            runOnUiThread {
+                if (err != null) {
+                    toast(err)
+                } else {
+                    prefs.bgStamp = System.currentTimeMillis()
+                    toast("Fon rasmi qoʻyildi ✓")
+                }
+                bgSub?.text = bgStatusText()
+            }
+        }.start()
+    }
+
     @Deprecated("Activity API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_BG) {
+            val u = data?.data
+            if (resultCode == RESULT_OK && u != null) importBackground(u)
+            return
+        }
         if (requestCode != REQ_FONT || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         fontSub?.text = "Yuklanmoqda…"
@@ -897,6 +958,7 @@ class SettingsActivity : Activity() {
     companion object {
         private const val REQ_FONT = 71
         private const val REQ_NOTIF = 72
+        private const val REQ_BG = 73
         private const val WHATS_NEW = "• ?123 → “123”: telefon teruvchisi kabi katta raqamlar, pastida boʻsh joy\n" +
             "• ☰ menyu: mavzu (Tizim/Oq/Qora), ovoz, tebranish va boshqa sozlamalar — klaviaturaning oʻzida\n" +
             "• Emoji tugmasini bosib turing — sozlamalar menyusi\n" +
