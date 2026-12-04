@@ -1,7 +1,6 @@
-MROS Keyboard 10.5
+MROS Keyboard 10.6
 
-• Yangi tillar: Ўзбекча (кирилл), Қазақша, Кыргызча, Тоҷикӣ, Türkmençe, Türkçe, Azərbaycanca, Українська, Deutsch, Français, Español — jami 14 til (☰ menyu → Tillar)
-• Raqamlar qatori endi har doim toʻliq enida: rus, ukrain, turk va boshqa 11–12 harfli tillarda kichrayib qolmaydi
-• Qorongʻi mavzu — AMOLED: toza qora fon, premium grafit tugmalar
-• Yorugʻ mavzu — oddiy oq premium: oppoq tugmalar, yumshoq 3D soya
-• Yangi 3D shisha ilova ikonkasi: tizim mavzusiga qarab oq yoki qora boʻladi (Android 13+ da rangli “themed icon” ham)
+• Tarjimon: yuqorida 🌐 til tugmasi yonidagi “文A” tugmasi. Yozganingiz tanlangan tilga tarjima qilinib, darhol maydonga tushadi (24 til, oʻzbek kirill ham). Enter — tarjimani qoldirib, keyingi gapga oʻtish
+• Tugma ovozi balandligi: 10–100% (☰ menyu yoki ilovadagi “Tovush va tebranish”)
+• Fon rasmi: galereyadan istalgan rasmni klaviatura foniga qoʻying, “Parda” bilan qoraytiring yoki xiralashtiring
+• 10.5 dagilar: 14 til, AMOLED qora va oq premium mavzular, 3D shisha ikonka, raqamlar qatori endi kichraymaydi

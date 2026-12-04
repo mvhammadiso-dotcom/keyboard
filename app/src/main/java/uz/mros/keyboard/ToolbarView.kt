@@ -18,6 +18,8 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
         val themeMode: Int
         /** Hozirgi til qisqa nomi (UZ, RU, EN), bitta til bo'lsa — bo'sh */
         val langShort: String
+        /** Tarjimon tugmasi ko'rsatilsinmi (parol va raqam maydonlarida — yo'q) */
+        val translateAvailable: Boolean
         fun onToolbarAction(action: Int)
         fun onSuggestionPicked(text: String, isTyped: Boolean)
     }
@@ -31,6 +33,7 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
         const val ACTION_CLEAR_CLIPS = 6
         const val ACTION_LANG = 7
         const val ACTION_MENU = 8
+        const val ACTION_TRANSLATE = 9
     }
 
     enum class Mode { NORMAL, CLIPBOARD, MENU }
@@ -108,7 +111,10 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                 if (host.langShort.isNotEmpty()) {
                     val chipW = dp(58f)
                     items.add(Item(ACTION_LANG, RectF(x, 0f, x + chipW, h)))
+                    x += chipW + dp(2f)
                 }
+                // tarjimon — til almashtirish tugmasi yonida
+                if (host.translateAvailable) items.add(Item(ACTION_TRANSLATE, RectF(x, 0f, x + btn, h)))
                 items.add(Item(ACTION_HIDE, RectF(w - dp(6f) - btn, 0f, w - dp(6f), h)))
             }
         }
@@ -133,6 +139,7 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                 ACTION_SETTINGS -> Icons.gear(c, cx, cy, s, iconPaint)
                 ACTION_MENU -> Icons.menu(c, cx, cy, s, iconPaint)
                 ACTION_CLIPBOARD -> Icons.clipboard(c, cx, cy, s, iconPaint)
+                ACTION_TRANSLATE -> Icons.translate(c, cx, cy, s, iconPaint)
                 ACTION_THEME -> Icons.theme(c, cx, cy, s, iconPaint, host.themeMode)
                 ACTION_HIDE -> Icons.chevronDown(c, cx, cy, s, iconPaint)
                 ACTION_CLEAR_CLIPS -> Icons.trash(c, cx, cy, s, iconPaint)

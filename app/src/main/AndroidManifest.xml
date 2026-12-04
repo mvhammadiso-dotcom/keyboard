@@ -2,7 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- faqat yangilanishlarni tekshirish va yuklab olish uchun (klaviatura matni hech qayerga yuborilmaydi) -->
+    <!-- yangilanishlarni tekshirish va tarjimon uchun. Oddiy yozishda klaviatura matni hech qayerga yuborilmaydi;
+         faqat tarjimon rejimida yozilgan matn Google Tarjimon'ga yuboriladi. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

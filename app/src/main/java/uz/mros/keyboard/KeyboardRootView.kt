@@ -22,9 +22,9 @@ import android.widget.LinearLayout
  */
 class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     KeyboardView.Host, ToolbarView.Host, EmojiPanelView.Host, EmojiSearchView.Host, ClipboardPanelView.Host,
-    MenuPanelView.Host {
+    MenuPanelView.Host, TranslateView.Host {
 
-    enum class Panel { KEYS, EMOJI, EMOJI_SEARCH, CLIPBOARD, MENU }
+    enum class Panel { KEYS, EMOJI, EMOJI_SEARCH, CLIPBOARD, MENU, TRANSLATE }
 
     override val prefs: Prefs = ime.prefs
     private val density = resources.displayMetrics.density
@@ -41,6 +41,20 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private val emojiPanel = EmojiPanelView(ime, this)
     private val clipPanel = ClipboardPanelView(ime, this)
     private val menuPanel = MenuPanelView(ime, this)
+    private val translateView = TranslateView(ime, this)
+
+    /** Tarjima yozish to'xtaganda so'raladi */
+    private val translateTask = Runnable { requestTranslation() }
+    private var translateSeq = 0
+    /** Maydonda tarjima "composing" matn sifatida turibdi */
+    private var translateComposing = false
+    /** Enter tarjima kelishidan oldin bosildi — kelgach yakunlaymiz */
+    private var finishAfterTranslate = false
+
+    // fon rasmi
+    private var bgStamp = 0L
+    private var bgBlur = false
+    private var bgDim = 30
 
     /** Takliflarni kechiktirib hisoblash (init'dan oldin e'lon qilinishi shart) */
     private val suggestTask = Runnable { updateSuggestionsNow() }
@@ -83,6 +97,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val match = LinearLayout.LayoutParams.MATCH_PARENT
         content.addView(toolbar, LinearLayout.LayoutParams(match, dp(46f).toInt()))
         content.addView(searchView, LinearLayout.LayoutParams(match, wrap))
+        content.addView(translateView, LinearLayout.LayoutParams(match, wrap))
         content.addView(keyboard, LinearLayout.LayoutParams(match, wrap))
         content.addView(emojiPanel, LinearLayout.LayoutParams(match, wrap))
         content.addView(clipPanel, LinearLayout.LayoutParams(match, wrap))
@@ -103,6 +118,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     // ================= tashqi chaqiruvlar (service) =================
 
     fun onStartInput(info: EditorInfo, restarting: Boolean) {
+        if (panel == Panel.TRANSLATE) endTranslation()
         editorInfo = info
         lang = prefs.currentLang
         ime.suggest.prepare(lang)
@@ -197,6 +213,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         /** Har bir holat (tik/yonbosh) uchun oxirgi ma'lum insetlar — qayta ochilganda sakrash bo'lmasin */
         private val lastInsets = HashMap<Int, IntArray>()
         private const val SUGGEST_DELAY_MS = 45L
+        private const val TRANSLATE_DELAY_MS = 450L
     }
 
     private fun applyBottomPadding() {
@@ -206,6 +223,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     fun onFinishInput() {
         keyboard.cancelAll()
+        if (panel == Panel.TRANSLATE) {
+            endTranslation()
+            showPanel(Panel.KEYS)
+        }
     }
 
     fun onSelectionUpdate() {
@@ -233,10 +254,13 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
      */
     private fun applyTheme(force: Boolean = false) {
         val dark = isDark()
-        val key = "$dark|${prefs.blur}"
+        bgStamp = if (KeyboardBackground.exists(ime)) prefs.bgStamp else 0L
+        bgBlur = prefs.bgBlur
+        bgDim = prefs.bgDim
+        val key = "$dark|${prefs.blur}|$bgStamp|$bgBlur|$bgDim"
         if (!force && key == appliedThemeKey) return
         appliedThemeKey = key
-        glass = GlassTheme(dark, density)
+        glass = GlassTheme(dark, density, photo = bgStamp != 0L)
         blurActive = ime.applyWindowStyle(glass, prefs.blur)
         invalidateAll()
     }
@@ -249,6 +273,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         searchView.invalidate()
         clipPanel.invalidate()
         menuPanel.invalidate()
+        translateView.invalidate()
     }
 
     private fun applySizes() {
@@ -277,6 +302,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             emojiPanel.preferredHeight = toolbarH + keysH
             clipPanel.preferredHeight = keysH
             menuPanel.preferredHeight = keysH
+            translateView.pickAreaHeight = keysH
             keyboard.requestLayout()
             emojiPanel.requestLayout()
             clipPanel.requestLayout()
@@ -291,6 +317,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         // orqa fon dog'lari endi qimirlamaydi: doimiy qayta chizish klaviaturani sekinlashtirardi
         lastBgFrame = 0L
         glass.drawBackground(canvas, width, height, blurActive, phase)
+        if (bgStamp != 0L) {
+            val bmp = KeyboardBackground.cachedOrLoad(ime, bgStamp, bgBlur) { invalidate() }
+            if (bmp != null) KeyboardBackground.draw(canvas, bmp, width, height, glass.dark, bgDim)
+        }
         if (liquid && glows.isNotEmpty()) {
             val it = glows.iterator()
             while (it.hasNext()) {
@@ -331,9 +361,14 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             Panel.MENU -> ToolbarView.Mode.MENU
             else -> ToolbarView.Mode.NORMAL
         }
+        if (prev == Panel.TRANSLATE && p != Panel.TRANSLATE) {
+            endTranslation()
+            translateView.closePicker()
+        }
         toolbar.visibility = if (p == Panel.KEYS || p == Panel.CLIPBOARD || p == Panel.MENU) View.VISIBLE else View.GONE
         searchView.visibility = if (p == Panel.EMOJI_SEARCH) View.VISIBLE else View.GONE
-        keyboard.visibility = if (p == Panel.KEYS || p == Panel.EMOJI_SEARCH) View.VISIBLE else View.GONE
+        translateView.visibility = if (p == Panel.TRANSLATE) View.VISIBLE else View.GONE
+        keyboard.visibility = if (p == Panel.KEYS || p == Panel.EMOJI_SEARCH || p == Panel.TRANSLATE) View.VISIBLE else View.GONE
         emojiPanel.visibility = if (p == Panel.EMOJI) View.VISIBLE else View.GONE
         clipPanel.visibility = if (p == Panel.CLIPBOARD) View.VISIBLE else View.GONE
         menuPanel.visibility = if (p == Panel.MENU) View.VISIBLE else View.GONE
@@ -364,6 +399,15 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 updateSuggestions()
             }
             Panel.CLIPBOARD -> clipPanel.refresh()
+            Panel.TRANSLATE -> {
+                translateView.setText("")
+                translateView.status = null
+                translateView.busy = false
+                if (kind != LayoutKind.LETTERS && kind != LayoutKind.SYMBOLS && kind != LayoutKind.SYMBOLS2) kind = LayoutKind.LETTERS
+                shiftState = 1
+                rebuildLayout()
+                keyboard.enterAction = EnterAction.DONE
+            }
             Panel.MENU -> {
                 toolbar.setSuggestions(null, emptyList())
                 menuPanel.rebuild()
@@ -382,7 +426,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         keyboard.layout = Layouts.build(kind, lang, opts)
         keyboard.spaceLabel = if (kind == LayoutKind.LETTERS) lang.label else ""
         keyboard.shiftState = shiftState
-        if (panel != Panel.EMOJI_SEARCH) keyboard.enterAction = enterActionFor(editorInfo)
+        if (panel != Panel.EMOJI_SEARCH && panel != Panel.TRANSLATE) keyboard.enterAction = enterActionFor(editorInfo)
         toolbar.invalidate()
     }
 
@@ -447,6 +491,14 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             searchView.setQuery(searchView.query + text.lowercase())
             return
         }
+        if (panel == Panel.TRANSLATE) {
+            setTranslateText(translateView.text + text)
+            if (shiftState == 1) {
+                shiftState = 0
+                keyboard.shiftState = 0
+            }
+            return
+        }
         val ic = ic() ?: return
         markEdit()
         val single = text.length == 1
@@ -498,11 +550,17 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             if (q.isNotEmpty()) searchView.setQuery(q.substring(0, q.offsetByCodePoints(q.length, -1)))
             return
         }
+        if (panel == Panel.TRANSLATE) {
+            val t = translateView.text
+            if (t.isNotEmpty()) setTranslateText(t.substring(0, t.length - lastGraphemeLength(t)))
+            else deleteBackward()
+            return
+        }
         deleteBackward()
     }
 
     override fun onCursorMove(dir: Int) {
-        if (panel == Panel.EMOJI_SEARCH) return
+        if (panel == Panel.EMOJI_SEARCH || panel == Panel.TRANSLATE) return
         markEdit()
         autoSpaced = false
         ime.sendDownUpKeyEvents(if (dir < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -568,6 +626,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             searchView.setQuery(searchView.query + " ")
             return
         }
+        if (panel == Panel.TRANSLATE) {
+            if (translateView.text.isNotEmpty()) setTranslateText(translateView.text + " ")
+            return
+        }
         val ic = ic() ?: return
         markEdit()
         val now = SystemClock.uptimeMillis()
@@ -594,6 +656,11 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private fun handleEnter() {
         if (panel == Panel.EMOJI_SEARCH) {
             showPanel(Panel.EMOJI)
+            return
+        }
+        if (panel == Panel.TRANSLATE) {
+            // tarjimani maydonda qoldirib, keyingi gapga tayyorlanamiz
+            finishTranslatedText(addSpace = true)
             return
         }
         val ic = ic() ?: return
@@ -645,7 +712,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     }
 
     private fun updateAutoShift() {
-        if (kind != LayoutKind.LETTERS || shiftState == 2 || panel == Panel.EMOJI_SEARCH) return
+        if (kind != LayoutKind.LETTERS || shiftState == 2 || panel == Panel.EMOJI_SEARCH || panel == Panel.TRANSLATE) return
         val ei = editorInfo
         val ic = ic()
         val caps = if (autoCapAllowed && ei != null && ic != null) ic.getCursorCapsMode(ei.inputType) != 0 else false
@@ -707,6 +774,9 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     override val langShort: String
         get() = if (prefs.languages.size > 1) lang.short else ""
 
+    override val translateAvailable: Boolean
+        get() = variant != FieldVariant.PASSWORD && fieldKind != LayoutKind.NUMPAD && editorInfo != null
+
     override fun onToolbarAction(action: Int) {
         ime.feedback.key(KeyType.CHAR)
         when (action) {
@@ -728,6 +798,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             ToolbarView.ACTION_HIDE -> ime.requestHideSelf(0)
             ToolbarView.ACTION_BACK -> showPanel(Panel.KEYS)
             ToolbarView.ACTION_LANG -> nextLanguage()
+            ToolbarView.ACTION_TRANSLATE -> showPanel(Panel.TRANSLATE)
             ToolbarView.ACTION_CLEAR_CLIPS -> {
                 ime.clearClips()
                 clipPanel.refresh()
@@ -760,6 +831,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             }
             "typing" -> if (!prefs.autoCap) autoCapAllowed = false
             "vibrate", "sound" -> ime.feedback.key(KeyType.CHAR) // sinab ko'rish uchun
+            "background" -> applyTheme(force = true)
         }
         toolbar.invalidate()
     }
@@ -794,6 +866,115 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         lastSpaceTime = 0L
         afterSeparator()
     }
+
+    // ================= Tarjimon =================
+
+    private fun setTranslateText(t: String) {
+        finishAfterTranslate = false
+        translateView.setText(t)
+        removeCallbacks(translateTask)
+        translateSeq++
+        if (t.isBlank()) {
+            translateView.busy = false
+            translateView.status = null
+            // matn o'chirildi — maydondagi tarjimani ham olib tashlaymiz
+            if (translateComposing) {
+                ic()?.let {
+                    markEdit()
+                    it.setComposingText("", 1)
+                    it.finishComposingText()
+                }
+                translateComposing = false
+            }
+            shiftState = 1
+            keyboard.shiftState = 1
+            return
+        }
+        postDelayed(translateTask, TRANSLATE_DELAY_MS)
+    }
+
+    private fun requestTranslation() {
+        val text = translateView.text
+        if (text.isBlank() || panel != Panel.TRANSLATE) return
+        val seq = translateSeq
+        translateView.busy = true
+        Translator.translate(text.trim(), prefs.translateFrom, prefs.translateTo) { result, error ->
+            if (seq != translateSeq || panel != Panel.TRANSLATE) return@translate
+            translateView.busy = false
+            if (result == null) {
+                translateView.status = error
+                return@translate
+            }
+            translateView.status = null
+            val ic = ic() ?: return@translate
+            markEdit()
+            // composing matn: har safar yangi tarjima avvalgisining o'rnini egallaydi
+            ic.setComposingText(result, 1)
+            translateComposing = true
+            if (finishAfterTranslate) {
+                finishAfterTranslate = false
+                finishTranslatedText(addSpace = true)
+            }
+        }
+    }
+
+    /** Tarjimani maydonda qoldiradi va yozish qutisini tozalaydi. */
+    private fun finishTranslatedText(addSpace: Boolean) {
+        removeCallbacks(translateTask)
+        val pending = translateView.text.isNotBlank() && !translateComposing
+        if (pending) {
+            // tarjima hali kelmagan — kelgach yakunlaymiz
+            finishAfterTranslate = true
+            requestTranslation()
+            return
+        }
+        val ic = ic()
+        if (translateComposing && ic != null) {
+            markEdit()
+            ic.finishComposingText()
+            if (addSpace) ic.commitText(" ", 1)
+        }
+        translateComposing = false
+        translateSeq++
+        translateView.setText("")
+        translateView.busy = false
+        shiftState = 1
+        keyboard.shiftState = 1
+    }
+
+    private fun endTranslation() {
+        finishAfterTranslate = false
+        removeCallbacks(translateTask)
+        translateSeq++
+        if (translateComposing) {
+            try {
+                ic()?.finishComposingText()
+            } catch (_: Exception) {
+            }
+        }
+        translateComposing = false
+        translateView.setText("")
+        translateView.busy = false
+    }
+
+    override fun onTranslateClose() = showPanel(Panel.KEYS)
+
+    override fun onTranslateLangChanged() {
+        translateView.invalidate()
+        if (translateView.text.isNotBlank()) {
+            removeCallbacks(translateTask)
+            translateSeq++
+            postDelayed(translateTask, 50L)
+        }
+    }
+
+    override fun onTranslatePicking(picking: Boolean) {
+        keyboard.visibility = if (picking) View.GONE else View.VISIBLE
+    }
+
+    override fun onTranslateClear() = setTranslateText("")
+
+    override fun onTranslateFeedback() = ime.feedback.key(KeyType.CHAR)
 
     // ================= Emoji =================
 

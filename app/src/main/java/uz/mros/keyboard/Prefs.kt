@@ -26,6 +26,11 @@ class Prefs(context: Context) {
         get() = b("sound", false)
         set(v) = setB("sound", v)
 
+    /** Tugma ovozi balandligi, % (50 ≈ tizimdagi odatiy ovoz) */
+    var soundVolume: Int
+        get() = i("sound_volume", 50)
+        set(v) = setI("sound_volume", v)
+
     var vibrate: Boolean
         get() = b("vibrate", true)
         set(v) = setB("vibrate", v)
@@ -106,6 +111,31 @@ class Prefs(context: Context) {
     var emojiStyle: Int
         get() = i("emoji_style", 0)
         set(v) = setI("emoji_style", v)
+
+    // ---- fon rasmi ----
+    /** Fon rasmi o'zgargan vaqt; 0 — rasm yo'q */
+    var bgStamp: Long
+        get() = l("bg_stamp", 0L)
+        set(v) = setL("bg_stamp", v)
+
+    /** Rasm ustidagi qoraytirish (qorong'i) / oqartirish (yorug'), % */
+    var bgDim: Int
+        get() = i("bg_dim", 30)
+        set(v) = setI("bg_dim", v)
+
+    var bgBlur: Boolean
+        get() = b("bg_blur", false)
+        set(v) = setB("bg_blur", v)
+
+    // ---- tarjimon ----
+    /** "auto" yoki til kodi */
+    var translateFrom: String
+        get() = s("tr_from", "auto")
+        set(v) = setS("tr_from", v)
+
+    var translateTo: String
+        get() = s("tr_to", "en")
+        set(v) = setS("tr_to", v)
 
     var heightPercent: Int
         get() = i("height_pct", 100)

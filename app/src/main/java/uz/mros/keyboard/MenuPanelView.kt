@@ -97,9 +97,15 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
         items.add(Toggle("🔠", "Tugma baloni", { p.keyPopup }, { p.keyPopup = it }, "popup"))
         items.add(Toggle("🔢", "Raqamlar qatori", { p.numberRow }, { p.numberRow = it }, "size"))
         items.add(Stepper("📏", "Balandlik", { p.heightPercent }, { p.heightPercent = it }, 80, 140, 5, "%", "size"))
+        if (KeyboardBackground.exists(context) && p.bgStamp != 0L) {
+            items.add(Stepper("🌗", "Fon pardasi", { p.bgDim }, { p.bgDim = it }, 0, 80, 10, "%", "background"))
+            items.add(Toggle("💧", "Fonni xiralashtirish", { p.bgBlur }, { p.bgBlur = it }, "background"))
+        }
+        items.add(Action("🖼️", "Fon rasmi", "Ilovada rasm tanlang", host::onOpenApp))
 
         items.add(Header("TOVUSH VA TEBRANISH"))
         items.add(Toggle("🔊", "Tugma ovozi", { p.sound }, { p.sound = it }, "sound"))
+        items.add(Stepper("🔉", "Ovoz balandligi", { p.soundVolume }, { p.soundVolume = it }, 10, 100, 10, "%", "sound"))
         items.add(Toggle("📳", "Tugma tebranishi", { p.vibrate }, { p.vibrate = it }, "vibrate"))
         items.add(Segment("💪", "Kuchi", listOf("Yengil", "Oʻrta", "Kuchli"), { p.vibrateStrength }, { true },
             { p.vibrateStrength = it }, "vibrate"))
