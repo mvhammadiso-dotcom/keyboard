@@ -169,10 +169,10 @@ class SettingsActivity : Activity() {
 
         // TILLAR
         val langs = section(col, "TILLAR", "Til almashtirish: boʻsh joy tugmasini bosib turing yoki yuqoridagi 🌐 belgisini bosing.")
-        val labels = linkedMapOf(Lang.UZ to "Oʻzbekcha (lotin)", Lang.RU to "Русский / Ўзбекча", Lang.EN to "English")
-        val langColors = mapOf(Lang.UZ to cBlue, Lang.RU to cRed, Lang.EN to cIndigo)
+        val palette = listOf(cBlue, cTeal, cRed, cIndigo, cOrange, cGray)
         var first = true
-        for ((l, label) in labels) {
+        for (l in Lang.values()) {
+            val label = l.title
             if (!first) separator(langs)
             first = false
             val check = TextView(this).apply {
@@ -182,11 +182,11 @@ class SettingsActivity : Activity() {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             }
             check.visibility = if (l in prefs.languages) View.VISIBLE else View.INVISIBLE
-            val row = row(langs, tile(langColors.getValue(l)) { c, x, y, s, p ->
+            val row = row(langs, tile(palette[l.ordinal % palette.size]) { c, x, y, s, p ->
                 p.textSize = s * 0.62f
                 p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 p.style = Paint.Style.FILL
-                c.drawText(l.code.uppercase(), x, y - (p.descent() + p.ascent()) / 2f, p)
+                c.drawText(l.short, x, y - (p.descent() + p.ascent()) / 2f, p)
             }, label, null, check)
             row.setOnClickListener {
                 val list = prefs.languages.toMutableList()

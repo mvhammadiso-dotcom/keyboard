@@ -2,10 +2,33 @@ package uz.mros.keyboard
 
 import android.graphics.RectF
 
-enum class Lang(val code: String, val label: String, val lettersLabel: String) {
-    UZ("uz", "Oʻzbekcha", "ABC"),
-    RU("ru", "Русский", "АБВ"),
-    EN("en", "English", "ABC");
+/**
+ * Klaviatura tillari.
+ * [code] — sozlamalarda saqlanadi va lug'at fayli nomi (assets/dict_<code>.txt, bo'lmasa — takliflarsiz ishlaydi).
+ * [short] — yuqori paneldagi 🌐 yonidagi qisqa nom.
+ */
+enum class Lang(
+    val code: String,
+    val label: String,
+    val lettersLabel: String,
+    val short: String,
+    val flag: String,
+    val title: String,
+) {
+    UZ("uz", "Oʻzbekcha", "ABC", "UZ", "🇺🇿", "Oʻzbekcha (lotin)"),
+    UZC("uzc", "Ўзбекча", "АБВ", "ЎЗ", "🇺🇿", "Ўзбекча (кирилл)"),
+    RU("ru", "Русский", "АБВ", "RU", "🇷🇺", "Русский"),
+    EN("en", "English", "ABC", "EN", "🇬🇧", "English"),
+    KK("kk", "Қазақша", "АБВ", "KK", "🇰🇿", "Қазақша"),
+    KY("ky", "Кыргызча", "АБВ", "KY", "🇰🇬", "Кыргызча"),
+    TG("tg", "Тоҷикӣ", "АБВ", "TG", "🇹🇯", "Тоҷикӣ"),
+    TK("tk", "Türkmençe", "ABC", "TK", "🇹🇲", "Türkmençe"),
+    TR("tr", "Türkçe", "ABC", "TR", "🇹🇷", "Türkçe"),
+    AZ("az", "Azərbaycanca", "ABC", "AZ", "🇦🇿", "Azərbaycanca"),
+    UK("uk", "Українська", "АБВ", "UK", "🇺🇦", "Українська"),
+    DE("de", "Deutsch", "ABC", "DE", "🇩🇪", "Deutsch"),
+    FR("fr", "Français", "ABC", "FR", "🇫🇷", "Français"),
+    ES("es", "Español", "ABC", "ES", "🇪🇸", "Español");
 
     companion object {
         fun of(code: String?): Lang? = values().firstOrNull { it.code == code }
@@ -125,63 +148,102 @@ object Layouts {
             else -> emptyList()
         }
         Key(KeyType.CHAR, d.toString(), d.toString(), 1f, alts)
-    })
+    }, fill = true)
+
+    /** Harflar joylashuvi: uch qator + uzoq bosishdagi qo'shimcha harflar */
+    private class Spec(val r1: String, val r2: String, val r3: String, val alts: Map<String, List<String>>)
+
+    private val cyrBase = mapOf(
+        "е" to listOf("ё"),
+        "ь" to listOf("ъ"),
+    )
+
+    private fun spec(lang: Lang): Spec = when (lang) {
+        Lang.UZ, Lang.EN -> Spec("qwertyuiop", "asdfghjkl", "zxcvbnm", latinAccents)
+        Lang.RU -> Spec("йцукенгшщзх", "фывапролджэ", "ячсмитьбю", ruAlternates)
+        Lang.UZC -> Spec("йцукенгшўзхҳ", "фқвапролджэ", "ячсмитьбюғ", cyrBase + mapOf(
+            "ш" to listOf("щ"), "и" to listOf("ы"), "у" to listOf("ў"), "к" to listOf("қ"),
+            "г" to listOf("ғ"), "х" to listOf("ҳ"),
+        ))
+        Lang.KK -> Spec("йцукенгшщзх", "фывапролджэ", "ячсмитьбю", cyrBase + mapOf(
+            "а" to listOf("ә"), "о" to listOf("ө"), "у" to listOf("ұ", "ү"), "к" to listOf("қ"),
+            "г" to listOf("ғ"), "н" to listOf("ң"), "х" to listOf("һ"), "и" to listOf("і"), "ы" to listOf("і"),
+        ))
+        Lang.KY -> Spec("йцукенгшщзх", "фывапролджэ", "ячсмитьбю", cyrBase + mapOf(
+            "н" to listOf("ң"), "о" to listOf("ө"), "у" to listOf("ү"),
+        ))
+        Lang.TG -> Spec("йцукенгшҳзхъ", "фывапролджэ", "ячсмитӣбюҷ", cyrBase + mapOf(
+            "г" to listOf("ғ"), "и" to listOf("ӣ"), "к" to listOf("қ"), "у" to listOf("ӯ"),
+            "х" to listOf("ҳ"), "ч" to listOf("ҷ"), "ш" to listOf("щ"),
+        ))
+        Lang.UK -> Spec("йцукенгшщзхї", "фівапролджє", "ячсмитьбю", mapOf(
+            "г" to listOf("ґ"), "і" to listOf("ї"), "е" to listOf("є"), "ь" to listOf("'"),
+        ))
+        Lang.TR -> Spec("qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç", mapOf(
+            "a" to listOf("â"), "u" to listOf("û"), "i" to listOf("î"), "o" to listOf("ô"),
+        ))
+        Lang.AZ -> Spec("qüertyuiopöğ", "asdfghjklıə", "zxcvbnmçş", emptyMap())
+        Lang.TK -> Spec("qwertyuiop", "asdfghjkl", "zxcvbnm", mapOf(
+            "a" to listOf("ä"), "c" to listOf("ç"), "n" to listOf("ň"), "o" to listOf("ö"),
+            "s" to listOf("ş"), "u" to listOf("ü"), "y" to listOf("ý"), "z" to listOf("ž"),
+        ))
+        Lang.DE -> Spec("qwertzuiopü", "asdfghjklöä", "yxcvbnm", latinAccents + mapOf(
+            "s" to listOf("ß", "ś", "š"), "u" to listOf("ü", "ù", "ú", "û", "ū"),
+            "a" to listOf("ä", "à", "á", "â"), "o" to listOf("ö", "ò", "ó", "ô"),
+        ))
+        Lang.FR -> Spec("azertyuiop", "qsdfghjklm", "wxcvbn'", latinAccents + mapOf(
+            "e" to listOf("é", "è", "ê", "ë"), "a" to listOf("à", "â", "æ"), "c" to listOf("ç"),
+            "u" to listOf("ù", "û", "ü"), "i" to listOf("î", "ï"), "o" to listOf("ô", "œ"), "y" to listOf("ÿ"),
+        ))
+        Lang.ES -> Spec("qwertyuiop", "asdfghjklñ", "zxcvbnm", latinAccents + mapOf(
+            "a" to listOf("á"), "e" to listOf("é"), "i" to listOf("í"), "o" to listOf("ó"),
+            "u" to listOf("ú", "ü"), "n" to listOf("ñ"),
+        ))
+    }
+
+    private fun chars(s: String): List<String> = s.map { it.toString() }
+
+    private fun letterKey(s: String, digit: String?, lang: Lang, sp: Spec, apo: String): Key {
+        if (!s[0].isLetter()) return Key(KeyType.CHAR, s, s, 1f, listOf("’", "`", "\""))
+        val extra = ArrayList<String>()
+        if (lang == Lang.UZ && (s == "o" || s == "g")) extra.add("$s$apo")
+        extra.addAll(sp.alts[s] ?: emptyList())
+        return letterKey(s, digit, extra.distinct())
+    }
 
     private fun letters(lang: Lang, o: LayoutOptions): KeyboardLayout {
         val rows = ArrayList<Row>()
         if (o.numberRow) rows.add(numberRow())
         val hints = !o.numberRow
         val apo = if (o.officialApostrophe) "ʻ" else "'"
-        when (lang) {
-            Lang.RU -> {
-                val r1 = "йцукенгшщзх"
-                val r2 = "фывапролджэ"
-                val r3 = "ячсмитьбю"
-                rows.add(Row(r1.mapIndexed { i, c ->
-                    val digit = if (hints && i < 10) DIGITS[i].toString() else null
-                    letterKey(c.toString(), digit, ruAlternates[c.toString()] ?: emptyList())
-                }))
-                rows.add(Row(r2.map { c -> letterKey(c.toString(), null, ruAlternates[c.toString()] ?: emptyList()) }))
-                val k3 = ArrayList<Key>()
-                k3.add(Key(KeyType.SHIFT, width = 1.0f))
-                r3.forEach { c -> k3.add(letterKey(c.toString(), null, ruAlternates[c.toString()] ?: emptyList())) }
-                k3.add(Key(KeyType.BACKSPACE, width = 1.0f))
-                rows.add(Row(k3))
-            }
-            Lang.UZ, Lang.EN -> {
-                val r1 = "qwertyuiop"
-                rows.add(Row(r1.mapIndexed { i, c ->
-                    val s = c.toString()
-                    val extra = ArrayList<String>()
-                    if (lang == Lang.UZ && s == "o") extra.add("o$apo")
-                    extra.addAll(latinAccents[s] ?: emptyList())
-                    letterKey(s, if (hints) DIGITS[i].toString() else null, extra)
-                }))
-                val r2 = ArrayList<Key>()
-                "asdfghjkl".forEach { c ->
-                    val s = c.toString()
-                    val extra = ArrayList<String>()
-                    if (lang == Lang.UZ && s == "g") extra.add("g$apo")
-                    extra.addAll(latinAccents[s] ?: emptyList())
-                    r2.add(letterKey(s, null, extra))
-                }
-                if (lang == Lang.UZ) {
-                    val alts = if (o.officialApostrophe) listOf("ʼ", "'", "’", "`") else listOf("ʻ", "ʼ", "’", "`")
-                    r2.add(Key(KeyType.CHAR, apo, apo, 1f, alts))
-                }
-                rows.add(Row(r2))
-                val k3 = ArrayList<Key>()
-                k3.add(Key(KeyType.SHIFT, width = 1.3f))
-                k3.add(Key(KeyType.SPACER, width = 0.2f))
-                "zxcvbnm".forEach { c ->
-                    val s = c.toString()
-                    k3.add(letterKey(s, null, latinAccents[s] ?: emptyList()))
-                }
-                k3.add(Key(KeyType.SPACER, width = 0.2f))
-                k3.add(Key(KeyType.BACKSPACE, width = 1.3f))
-                rows.add(Row(k3))
-            }
+        val sp = spec(lang)
+
+        rows.add(Row(chars(sp.r1).mapIndexed { i, s ->
+            letterKey(s, if (hints && i < 10) DIGITS[i].toString() else null, lang, sp, apo)
+        }))
+
+        val r2 = ArrayList<Key>()
+        chars(sp.r2).forEach { s -> r2.add(letterKey(s, null, lang, sp, apo)) }
+        if (lang == Lang.UZ) {
+            val alts = if (o.officialApostrophe) listOf("ʼ", "'", "’", "`") else listOf("ʻ", "ʼ", "’", "`")
+            r2.add(Key(KeyType.CHAR, apo, apo, 1f, alts))
         }
+        rows.add(Row(r2))
+
+        // Shift va o'chirish tugmalari qatorni yuqoridagi qatorlar eniga tenglashtiradi
+        val r3 = chars(sp.r3)
+        val widest = maxOf(rows.last().units, rows[rows.size - 2].units)
+        val side = ((widest - r3.size) / 2f).coerceIn(1f, 1.5f)
+        val shiftW = minOf(side, 1.3f)
+        val spacer = side - shiftW
+        val k3 = ArrayList<Key>()
+        k3.add(Key(KeyType.SHIFT, width = shiftW))
+        if (spacer > 0.01f) k3.add(Key(KeyType.SPACER, width = spacer))
+        r3.forEach { s -> k3.add(letterKey(s, null, lang, sp, apo)) }
+        if (spacer > 0.01f) k3.add(Key(KeyType.SPACER, width = spacer))
+        k3.add(Key(KeyType.BACKSPACE, width = shiftW))
+        rows.add(Row(k3))
+
         rows.add(bottomRow(KeyType.SYMBOLS, "?123", lang, o))
         return KeyboardLayout(LayoutKind.LETTERS, lang, rows)
     }

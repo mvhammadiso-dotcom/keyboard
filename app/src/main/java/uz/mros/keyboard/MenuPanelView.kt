@@ -113,10 +113,8 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
             { p.apostropheStyle = it }, "layout"))
 
         items.add(Header("TILLAR"))
-        val names = mapOf(Lang.UZ to "Oʻzbekcha", Lang.RU to "Русский / Ўзбекча", Lang.EN to "English")
-        val flags = mapOf(Lang.UZ to "🇺🇿", Lang.RU to "🇷🇺", Lang.EN to "🇬🇧")
         for (l in Lang.values()) {
-            items.add(Toggle(flags.getValue(l), names.getValue(l), { l in p.languages }, { on ->
+            items.add(Toggle(l.flag, l.title, { l in p.languages }, { on ->
                 val list = p.languages.toMutableList()
                 if (on) {
                     if (l !in list) list.add(l)

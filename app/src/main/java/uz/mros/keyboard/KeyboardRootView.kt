@@ -705,7 +705,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     override val themeMode: Int get() = prefs.theme
 
     override val langShort: String
-        get() = if (prefs.languages.size > 1) lang.code.uppercase() else ""
+        get() = if (prefs.languages.size > 1) lang.short else ""
 
     override fun onToolbarAction(action: Int) {
         ime.feedback.key(KeyType.CHAR)

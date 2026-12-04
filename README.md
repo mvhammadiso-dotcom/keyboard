@@ -3,7 +3,7 @@
 Android uchun Gboard'ga o'xshash klaviatura — **Liquid Glass** (shisha) dizaynida, iOS uslubidagi emoji paneli bilan.
 
 ## Imkoniyatlar
-- Tillar: **Oʻzbekcha (lotin)**, **Русский / Ўзбекча (kirill)**, **English** — bo'shliqni bosib turish yoki yuqoridagi 🌐 UZ belgisi
+- Tillar (14): **Oʻzbekcha (lotin)**, **Ўзбекча (кирилл)**, **Русский**, **English**, Қазақша, Кыргызча, Тоҷикӣ, Türkmençe, Türkçe, Azərbaycanca, Українська, Deutsch, Français, Español — bo'shliqni bosib turish yoki yuqoridagi 🌐 belgisi
 - Shisha tugmalar: jele kabi tebranish, suv tomchisi to'lqini, orqadagi rangli yorug'lik, "pop" bo'ladigan harf baloni
 - Android 15 da tizimning pastki tugmalari (⌄, klaviatura almashtirish) klaviatura ustiga tushmaydi; "Pastdan masofa" sozlamasi bor
 - Uzoq bosish: raqamlar va qo'shimcha harflar (o → oʻ, g → gʻ, е → ё, у → ў, к → қ, г → ғ, х → ҳ ...)
@@ -16,7 +16,7 @@ Android uchun Gboard'ga o'xshash klaviatura — **Liquid Glass** (shisha) dizayn
 - **?123 → 123**: telefon teruvchisi kabi katta raqamlar (1 2 3 / 4 5 6 / 7 8 9 / * 0 #), pastida bo'shliq
 - **☰ menyu** (klaviaturaning o'zida): mavzu Tizim/Oq/Qora, tugma ovozi, tebranish, balandlik, tillar; emoji tugmasini bosib turish ham ochadi
 - **Google Noto 3D emoji** (build paytida yuklanadi); uslub: 3D Noto / Tizim / Shaxsiy
-- Yorug' / qorong'i / avto mavzu, balandlikni o'zgartirish, tebranish va ovoz sozlamalari
+- Mavzular: **AMOLED qora** va **oq premium** (yoki tizimga qarab avto), balandlikni o'zgartirish, tebranish va ovoz sozlamalari
 
 ## GitHub orqali APK yig'ish
 Har bir `push` dan keyin **Actions** avtomatik APK yig'adi va **Releases** bo'limiga joylaydi.
@@ -61,3 +61,7 @@ Sozlamalarda "Emoji uslubi: 3D / Tizim" tanlanadi.
 ## Eslatma
 - Emoji panelda 3D (Fluent) yoki tizim uslubida ko'rinadi. Yuborilgan emoji esa oddiy belgi: matn maydonida va qabul qiluvchida o'sha ilova/qurilma uslubida chiqadi (iPhone'da — Apple emojilari).
 - `app/mros-keystore.jks` — yangilanishlar ustidan o'rnatilishi uchun doimiy imzo kaliti. Repo ochiq bo'lsa, kalitni GitHub Secrets'ga ko'chirish tavsiya etiladi.
+
+## Ilova ikonkasi
+3D shisha ikonka `tools/make_icon.py` bilan yaratiladi (yorug' — `mipmap-*`, qorong'i — `mipmap-night-*`):
+`python3 tools/make_icon.py app/src/main/res`
