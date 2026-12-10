@@ -25,6 +25,12 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
         /** Ovozli yozish holati */
         val voiceStatus: String
         val voiceLevel: Float
+        /** Ovozli yozish tili (bosilsa — almashadi) */
+        val voiceLangLabel: String
+        /** Game rejimi yoqiq (🎮 belgisi ko'rinadi) */
+        val gameActive: Boolean
+        /** Suzuvchi klaviatura */
+        val isFloating: Boolean
         fun onToolbarAction(action: Int)
         fun onSuggestionPicked(text: String, isTyped: Boolean)
     }
@@ -43,6 +49,9 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
         const val ACTION_PASTE_CLIP = 11
         const val ACTION_DISMISS_CLIP = 12
         const val ACTION_VOICE_STOP = 13
+        const val ACTION_VOICE_LANG = 14
+        const val ACTION_GAME = 15
+        const val ACTION_FLOAT = 16
     }
 
     enum class Mode { NORMAL, CLIPBOARD, MENU, VOICE }
@@ -97,10 +106,17 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                 items.add(Item(ACTION_CLEAR_CLIPS, RectF(w - dp(4f) - btn, 0f, w - dp(4f), h)))
             }
             mode == Mode.VOICE -> {
-                items.add(Item(ACTION_VOICE_STOP, RectF(w - dp(6f) - btn, 0f, w - dp(6f), h)))
+                val stop = RectF(w - dp(6f) - btn, 0f, w - dp(6f), h)
+                items.add(Item(ACTION_VOICE_STOP, stop))
+                boldPaint.textSize = dp(13.5f)
+                val lw = boldPaint.measureText(host.voiceLangLabel) + dp(34f)
+                boldPaint.textSize = dp(16.5f)
+                items.add(Item(ACTION_VOICE_LANG, RectF(stop.left - dp(4f) - lw, 0f, stop.left - dp(4f), h), host.voiceLangLabel))
             }
             mode == Mode.MENU -> {
-                items.add(Item(ACTION_BACK, RectF(dp(4f), 0f, dp(4f) + btn * 3.4f, h)))
+                val floatL = w - dp(10f) - btn * 3
+                items.add(Item(ACTION_BACK, RectF(dp(4f), 0f, minOf(dp(4f) + btn * 3.4f, floatL - dp(2f)), h)))
+                items.add(Item(ACTION_FLOAT, RectF(floatL, 0f, floatL + btn, h)))
                 items.add(Item(ACTION_THEME, RectF(w - dp(8f) - btn * 2, 0f, w - dp(8f) - btn, h)))
                 items.add(Item(ACTION_HIDE, RectF(w - dp(6f) - btn, 0f, w - dp(6f), h)))
             }
@@ -122,24 +138,34 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
             }
             else -> {
                 var x = dp(6f)
+                val hideL = w - dp(6f) - btn
+                // tor (suzuvchi) klaviaturada sig'magan tugmalar ko'rsatilmaydi
+                fun fits(bw: Float) = x + bw <= hideL - dp(2f)
                 // ☰ menyu (mavzu, ovoz, tebranish, sozlamalar) + bufer
                 for (a in intArrayOf(ACTION_MENU, ACTION_CLIPBOARD)) {
                     items.add(Item(a, RectF(x, 0f, x + btn, h)))
                     x += btn + dp(2f)
                 }
-                if (host.langShort.isNotEmpty()) {
+                if (host.langShort.isNotEmpty() && fits(dp(58f))) {
                     val chipW = dp(58f)
                     items.add(Item(ACTION_LANG, RectF(x, 0f, x + chipW, h)))
                     x += chipW + dp(2f)
                 }
+                // game rejimi belgisi (bosilsa — shu ilovada o'chadi)
+                if (host.gameActive && fits(btn)) {
+                    items.add(Item(ACTION_GAME, RectF(x, 0f, x + btn, h)))
+                    x += btn + dp(2f)
+                }
                 // tarjimon — til almashtirish tugmasi yonida
                 if (host.translateAvailable) {
-                    items.add(Item(ACTION_TRANSLATE, RectF(x, 0f, x + btn, h)))
-                    x += btn + dp(2f)
+                    if (fits(btn)) {
+                        items.add(Item(ACTION_TRANSLATE, RectF(x, 0f, x + btn, h)))
+                        x += btn + dp(2f)
+                    }
                     // ovoz bilan yozish
-                    items.add(Item(ACTION_VOICE, RectF(x, 0f, x + btn, h)))
+                    if (fits(btn)) items.add(Item(ACTION_VOICE, RectF(x, 0f, x + btn, h)))
                 }
-                items.add(Item(ACTION_HIDE, RectF(w - dp(6f) - btn, 0f, w - dp(6f), h)))
+                items.add(Item(ACTION_HIDE, RectF(hideL, 0f, w - dp(6f), h)))
             }
         }
     }
@@ -165,8 +191,30 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                 ACTION_CLIPBOARD -> Icons.clipboard(c, cx, cy, s, iconPaint)
                 ACTION_TRANSLATE -> Icons.translate(c, cx, cy, s, iconPaint)
                 ACTION_VOICE -> Icons.mic(c, cx, cy, s, iconPaint)
+                ACTION_GAME -> {
+                    tmp.set(cx - dp(17f), cy - dp(14f), cx + dp(17f), cy + dp(14f))
+                    g.fillRound(c, tmp, dp(14f), GlassTheme.scaleAlpha(g.accent, 0.18f))
+                    iconPaint.color = g.accent
+                    Icons.gamepad(c, cx, cy, dp(22f), iconPaint)
+                    iconPaint.color = g.icon
+                }
+                ACTION_FLOAT -> {
+                    if (host.isFloating) iconPaint.color = g.accent
+                    Icons.floating(c, cx, cy, s, iconPaint)
+                    iconPaint.color = g.icon
+                }
                 ACTION_DISMISS_CLIP -> Icons.close(c, cx, cy, dp(15f), iconPaint)
                 ACTION_VOICE_STOP -> Icons.close(c, cx, cy, dp(16f), iconPaint)
+                ACTION_VOICE_LANG -> {
+                    tmp.set(it.rect.left, cy - dp(14f), it.rect.right, cy + dp(14f))
+                    g.drawGlass(c, tmp, dp(14f), GlassTheme.Fill.CHAR, if (pressed?.action == ACTION_VOICE_LANG) 1f else 0f, withShadow = false)
+                    Icons.globe(c, tmp.left + dp(13f), cy, dp(14f), iconPaint)
+                    boldPaint.textSize = dp(13.5f)
+                    boldPaint.textAlign = Paint.Align.LEFT
+                    c.drawText(it.text ?: "", tmp.left + dp(24f), cy - (boldPaint.descent() + boldPaint.ascent()) / 2f, boldPaint)
+                    boldPaint.textAlign = Paint.Align.CENTER
+                    boldPaint.textSize = dp(16.5f)
+                }
                 ACTION_PASTE_CLIP -> {
                     tmp.set(it.rect.left, cy - dp(16f), it.rect.right, cy + dp(16f))
                     g.drawGlass(c, tmp, dp(16f), GlassTheme.Fill.CHAR, if (pressed?.action == ACTION_PASTE_CLIP) 1f else 0f, withShadow = false)
@@ -223,7 +271,9 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
             Icons.mic(c, mx, cy, dp(18f), iconPaint)
             boldPaint.textAlign = Paint.Align.LEFT
             boldPaint.textSize = dp(15f)
-            c.drawText(host.voiceStatus, mx + dp(26f), cy - (boldPaint.descent() + boldPaint.ascent()) / 2f, boldPaint)
+            val chipLeft = items.firstOrNull { it.action == ACTION_VOICE_LANG }?.rect?.left ?: width.toFloat()
+            val st = TextUtils.ellipsize(host.voiceStatus, boldPaint, chipLeft - mx - dp(34f), TextUtils.TruncateAt.END).toString()
+            c.drawText(st, mx + dp(26f), cy - (boldPaint.descent() + boldPaint.ascent()) / 2f, boldPaint)
             boldPaint.textAlign = Paint.Align.CENTER
             boldPaint.textSize = dp(16.5f)
         }

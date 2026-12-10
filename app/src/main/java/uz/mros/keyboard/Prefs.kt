@@ -127,6 +127,62 @@ class Prefs(context: Context) {
         get() = b("bg_blur", false)
         set(v) = setB("bg_blur", v)
 
+    /** Ovozli yozish tili: "auto" — klaviatura tiliga qarab, yoki "uz-UZ" kabi nutq tili */
+    var voiceLang: String
+        get() = s("voice_lang", "auto")
+        set(v) = setS("voice_lang", v)
+
+    // ---- game rejimi ----
+    /** 0 = avtomatik (o'yinlarda va o'zingiz tanlagan ilovalarda), 1 = doim yoqiq, 2 = o'chiq */
+    var gameMode: Int
+        get() = i("game_mode", 0)
+        set(v) = setI("game_mode", v)
+
+    /** Game rejimi qo'lda yoqilgan ilovalar */
+    var gameApps: Set<String>
+        get() = s("game_apps", "").split(',').filter { it.isNotBlank() }.toSet()
+        set(v) = setS("game_apps", v.joinToString(","))
+
+    /** Game rejimi qo'lda o'chirilgan ilovalar (o'yin bo'lsa ham) */
+    var noGameApps: Set<String>
+        get() = s("no_game_apps", "").split(',').filter { it.isNotBlank() }.toSet()
+        set(v) = setS("no_game_apps", v.joinToString(","))
+
+    /** Game rejimida klaviatura ixcham (pastroq) — o'yin ekrani kamroq to'siladi */
+    var gameCompact: Boolean
+        get() = b("game_compact", true)
+        set(v) = setB("game_compact", v)
+
+    // ---- suzuvchi klaviatura ----
+    var floating: Boolean
+        get() = b("floating", false)
+        set(v) = setB("floating", v)
+
+    /** Suzuvchi klaviatura kengligi, ekran kengligidan % */
+    var floatScale: Int
+        get() = i("float_scale", 78)
+        set(v) = setI("float_scale", v)
+
+    /** Joylashuv: chap chet (0..1 — bo'sh joyning ulushi) */
+    var floatX: Float
+        get() = sp.getFloat("float_x", 0.5f)
+        set(v) = sp.edit().putFloat("float_x", v).apply()
+
+    /** Joylashuv: pastdan masofa (0..1 — bo'sh joyning ulushi, 0 = eng pastda) */
+    var floatY: Float
+        get() = sp.getFloat("float_y", 0.12f)
+        set(v) = sp.edit().putFloat("float_y", v).apply()
+
+    /** Sozlamalar oynasida suzuvchi o'lcham/joy o'zgartirilgan vaqt — klaviatura qayta hisoblaydi */
+    var floatStamp: Long
+        get() = l("float_stamp", 0L)
+        set(v) = setL("float_stamp", v)
+
+    /** Oxirgi nusxa olingan matn taklif qatorida ko'rsatilsinmi */
+    var clipStrip: Boolean
+        get() = b("clip_strip", true)
+        set(v) = setB("clip_strip", v)
+
     // ---- tarjimon ----
     /** "auto" yoki til kodi */
     var translateFrom: String

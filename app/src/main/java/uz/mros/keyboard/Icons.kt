@@ -569,4 +569,79 @@ object Icons {
             c.drawLine(cx - 0.14f * s, cy + 0.46f * s, cx + 0.14f * s, cy + 0.46f * s, p)
         }
     }
+
+    /** O'yin pulti (game rejimi) */
+    fun gamepad(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            path.reset()
+            path.moveTo(cx - 0.26f * s, cy - 0.24f * s)
+            path.lineTo(cx + 0.26f * s, cy - 0.24f * s)
+            path.cubicTo(cx + 0.44f * s, cy - 0.24f * s, cx + 0.5f * s, cy - 0.08f * s, cx + 0.52f * s, cy + 0.1f * s)
+            path.cubicTo(cx + 0.56f * s, cy + 0.34f * s, cx + 0.42f * s, cy + 0.38f * s, cx + 0.32f * s, cy + 0.26f * s)
+            path.lineTo(cx + 0.2f * s, cy + 0.12f * s)
+            path.lineTo(cx - 0.2f * s, cy + 0.12f * s)
+            path.lineTo(cx - 0.32f * s, cy + 0.26f * s)
+            path.cubicTo(cx - 0.42f * s, cy + 0.38f * s, cx - 0.56f * s, cy + 0.34f * s, cx - 0.52f * s, cy + 0.1f * s)
+            path.cubicTo(cx - 0.5f * s, cy - 0.08f * s, cx - 0.44f * s, cy - 0.24f * s, cx - 0.26f * s, cy - 0.24f * s)
+            path.close()
+            c.drawPath(path, p)
+            // chapda: krestovina
+            c.drawLine(cx - 0.36f * s, cy - 0.04f * s, cx - 0.16f * s, cy - 0.04f * s, p)
+            c.drawLine(cx - 0.26f * s, cy - 0.14f * s, cx - 0.26f * s, cy + 0.06f * s, p)
+        }
+        fill(p) {
+            // o'ngda: ikki tugma
+            c.drawCircle(cx + 0.2f * s, cy - 0.01f * s, 0.055f * s, p)
+            c.drawCircle(cx + 0.33f * s, cy - 0.1f * s, 0.055f * s, p)
+        }
+    }
+
+    /** Suzuvchi oyna (kichik to'rtburchak katta to'rtburchak ichida) */
+    fun floating(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            oval.set(cx - 0.44f * s, cy - 0.34f * s, cx + 0.44f * s, cy + 0.34f * s)
+            c.drawRoundRect(oval, 0.1f * s, 0.1f * s, p)
+        }
+        fill(p) {
+            oval.set(cx - 0.12f * s, cy - 0.02f * s, cx + 0.32f * s, cy + 0.22f * s)
+            c.drawRoundRect(oval, 0.05f * s, 0.05f * s, p)
+        }
+    }
+
+    /** To'rt yo'nalishli strelka (surish) */
+    fun move(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            c.drawLine(cx - 0.42f * s, cy, cx + 0.42f * s, cy, p)
+            c.drawLine(cx, cy - 0.42f * s, cx, cy + 0.42f * s, p)
+            val a = 0.13f * s
+            val e = 0.42f * s
+            path.reset()
+            path.moveTo(cx - e + a, cy - a); path.lineTo(cx - e, cy); path.lineTo(cx - e + a, cy + a)
+            path.moveTo(cx + e - a, cy - a); path.lineTo(cx + e, cy); path.lineTo(cx + e - a, cy + a)
+            path.moveTo(cx - a, cy - e + a); path.lineTo(cx, cy - e); path.lineTo(cx + a, cy - e + a)
+            path.moveTo(cx - a, cy + e - a); path.lineTo(cx, cy + e); path.lineTo(cx + a, cy + e - a)
+            c.drawPath(path, p)
+        }
+    }
+
+    /** Burchakdan cho'zish (o'lchamni o'zgartirish) */
+    fun resize(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            c.drawLine(cx - 0.36f * s, cy + 0.36f * s, cx + 0.36f * s, cy - 0.36f * s, p)
+            c.drawLine(cx + 0.36f * s, cy - 0.36f * s, cx + 0.06f * s, cy - 0.36f * s, p)
+            c.drawLine(cx + 0.36f * s, cy - 0.36f * s, cx + 0.36f * s, cy - 0.06f * s, p)
+            c.drawLine(cx - 0.36f * s, cy + 0.36f * s, cx - 0.06f * s, cy + 0.36f * s, p)
+            c.drawLine(cx - 0.36f * s, cy + 0.36f * s, cx - 0.36f * s, cy + 0.06f * s, p)
+        }
+    }
+
+    /** Joyiga qaytarish (pastga yopishtirish) */
+    fun dock(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            c.drawLine(cx - 0.4f * s, cy + 0.36f * s, cx + 0.4f * s, cy + 0.36f * s, p)
+            c.drawLine(cx, cy - 0.38f * s, cx, cy + 0.16f * s, p)
+            c.drawLine(cx - 0.2f * s, cy - 0.04f * s, cx, cy + 0.16f * s, p)
+            c.drawLine(cx + 0.2f * s, cy - 0.04f * s, cx, cy + 0.16f * s, p)
+        }
+    }
 }

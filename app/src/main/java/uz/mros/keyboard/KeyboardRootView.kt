@@ -3,6 +3,10 @@ package uz.mros.keyboard
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Region
 import android.icu.text.BreakIterator
 import android.os.Build
 import android.os.SystemClock
@@ -15,6 +19,9 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * Klaviaturaning "miyasi": rejimlar (harflar / emoji / qidiruv / bufer), matn kiritish mantiqi,
@@ -22,7 +29,7 @@ import android.widget.LinearLayout
  */
 class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     KeyboardView.Host, ToolbarView.Host, EmojiPanelView.Host, EmojiSearchView.Host, ClipboardPanelView.Host,
-    MenuPanelView.Host, TranslateView.Host, ClipEditView.Host, VoiceInput.Listener {
+    MenuPanelView.Host, TranslateView.Host, ClipEditView.Host, VoiceInput.Listener, FloatBarView.Host {
 
     enum class Panel { KEYS, EMOJI, EMOJI_SEARCH, CLIPBOARD, MENU, TRANSLATE, CLIP_EDIT, VOICE }
 
@@ -43,6 +50,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private val menuPanel = MenuPanelView(ime, this)
     private val translateView = TranslateView(ime, this)
     private val clipEditView = ClipEditView(ime, this)
+    private val floatBar = FloatBarView(ime, this)
     private val voice = VoiceInput(ime, this)
     private var voiceStatusText = ""
     private var voiceLevelValue = 0f
@@ -80,6 +88,28 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private var autoSpaced = false
     private var lastOwnEdit = 0L
 
+    // ---- game rejimi ----
+    /** Hozirgi ilovada game rejimi yoqiqmi */
+    override var gameActive = false
+        private set
+    private var currentPkg: String? = null
+
+    // ---- suzuvchi klaviatura ----
+    var floatingOn = prefs.floating
+        private set
+    /** Suzuvchi klaviaturaning joyi (px); -1 — sozlamadagi ulushlardan hisoblanadi */
+    private var floatL = -1
+    private var floatT = -1
+    private var floatW = -1
+    private var dragL = 0
+    private var dragT = 0
+    private var dragW = 0
+    private var resizing = false
+    private var seenFloatStamp = prefs.floatStamp
+    private val floatRect = RectF()
+    private val floatPath = Path()
+    private val floatPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
     private var suggestionsAllowed = true
     private var learningAllowed = true
     private var autoCapAllowed = true
@@ -111,6 +141,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         content.addView(emojiPanel, LinearLayout.LayoutParams(match, wrap))
         content.addView(clipPanel, LinearLayout.LayoutParams(match, wrap))
         content.addView(menuPanel, LinearLayout.LayoutParams(match, wrap))
+        content.addView(floatBar, LinearLayout.LayoutParams(match, wrap))
+        floatBar.visibility = if (floatingOn) View.VISIBLE else View.GONE
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         // Android 15 (edge-to-edge): tizimning pastki tugmalari (⌄ yopish, klaviatura almashtirish)
         // klaviatura ustiga tushmasligi uchun navigatsiya paneli balandligicha joy qoldiramiz.
@@ -136,9 +168,31 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         ime.suggest.prepare(lang)
         ime.checkResets()
         EmojiData.reloadIfFontChanged(ime)
+        currentPkg = info.packageName
+        gameActive = computeGame()
+        if (prefs.floating != floatingOn) setFloating(prefs.floating, save = false)
+        if (prefs.floatStamp != seenFloatStamp) {
+            // sozlamalar oynasida o'lcham yoki joy o'zgargan
+            seenFloatStamp = prefs.floatStamp
+            floatL = -1; floatT = -1; floatW = -1
+            if (floatingOn) requestLayout()
+        }
         applySizes()
         applyTheme()
+        applyFieldType(info)
 
+        kind = fieldKind
+        shiftState = 0
+        autoSpaced = false
+        lastSpaceTime = 0L
+        rebuildLayout()
+        showPanel(Panel.KEYS)
+        updateAutoShift()
+        updateSuggestions()
+    }
+
+    /** Maydon turiga qarab: qaysi klaviatura, takliflar/o'rganish/bosh harf ruxsatlari */
+    private fun applyFieldType(info: EditorInfo) {
         suggestionsAllowed = prefs.suggestions
         learningAllowed = prefs.learnWords
         autoCapAllowed = prefs.autoCap
@@ -179,15 +233,239 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         if (type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
             (type and InputType.TYPE_MASK_VARIATION) == InputType.TYPE_TEXT_VARIATION_PASSWORD
         ) learningAllowed = false
+        // game rejimi: o'yin chatida tez yozish — takliflar, o'rganish va bosh harf yo'q
+        if (gameActive) {
+            suggestionsAllowed = false
+            learningAllowed = false
+            autoCapAllowed = false
+        }
+    }
 
-        kind = fieldKind
-        shiftState = 0
-        autoSpaced = false
-        lastSpaceTime = 0L
-        rebuildLayout()
-        showPanel(Panel.KEYS)
-        updateAutoShift()
+    // ================= game rejimi =================
+
+    private fun computeGame(): Boolean {
+        val pkg = currentPkg
+        val mode = prefs.gameMode
+        if (mode == 2) return false
+        if (pkg != null && pkg in prefs.noGameApps) return false
+        if (mode == 1) return true
+        if (pkg != null && pkg in prefs.gameApps) return true
+        return ime.isGameApp(pkg)
+    }
+
+    /** Sozlama o'zgarganda game rejimini qayta hisoblaymiz */
+    private fun refreshGame() {
+        val on = computeGame()
+        if (on == gameActive) return
+        gameActive = on
+        editorInfo?.let { applyFieldType(it) }
+        if (!on) updateAutoShift() else if (shiftState == 1) {
+            shiftState = 0
+            keyboard.shiftState = 0
+        }
+        applySizes()
         updateSuggestions()
+        invalidateAll()
+    }
+
+    /** Shu ilova uchun game rejimini qo'lda yoqish/o'chirish */
+    override fun setGameHere(on: Boolean) {
+        val pkg = currentPkg ?: return
+        val yes = prefs.gameApps.toMutableSet()
+        val no = prefs.noGameApps.toMutableSet()
+        if (on) {
+            yes.add(pkg); no.remove(pkg)
+            if (prefs.gameMode == 2) prefs.gameMode = 0
+        } else {
+            no.add(pkg); yes.remove(pkg)
+        }
+        prefs.gameApps = yes
+        prefs.noGameApps = no
+        refreshGame()
+    }
+
+    override val canSetGameHere: Boolean get() = currentPkg != null && currentPkg != ime.packageName
+
+    // ================= suzuvchi klaviatura =================
+
+    override val isFloating: Boolean get() = floatingOn
+
+    fun setFloating(on: Boolean, save: Boolean = true) {
+        if (save) prefs.floating = on
+        if (on == floatingOn) return
+        floatingOn = on
+        floatL = -1; floatT = -1; floatW = -1
+        floatBar.visibility = if (on) View.VISIBLE else View.GONE
+        applyBottomPadding()
+        applySizes()
+        applyTheme(force = true)
+        requestLayout()
+        invalidateAll()
+    }
+
+    private fun floatWidthFor(w: Int): Int {
+        if (floatW > 0) return floatW.coerceIn(minFloatW(w), w)
+        return (w * prefs.floatScale.coerceIn(45, 100) / 100f).toInt().coerceIn(minFloatW(w), w)
+    }
+
+    private fun minFloatW(w: Int): Int = minOf(w, max((w * 0.45f).toInt(), dp(240f).toInt()))
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (!floatingOn) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            return
+        }
+        // suzuvchi: oyna butun ekran bo'ylab (shaffof), klaviatura istalgan joyda turadi
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        var h = MeasureSpec.getSize(heightMeasureSpec)
+        if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED || h <= 0) h = resources.displayMetrics.heightPixels
+        val cw = floatWidthFor(w)
+        content.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST))
+        setMeasuredDimension(w, h)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        if (!floatingOn) {
+            super.onLayout(changed, left, top, right, bottom)
+            return
+        }
+        val w = right - left
+        val h = bottom - top
+        val cw = content.measuredWidth
+        val ch = content.measuredHeight
+        val maxL = max(0, w - cw)
+        val maxT = max(0, h - sysInsets[2] - ch)
+        if (floatL < 0 || floatT < 0) {
+            floatL = (maxL * prefs.floatX.coerceIn(0f, 1f)).roundToInt()
+            floatT = (maxT * (1f - prefs.floatY.coerceIn(0f, 1f))).roundToInt()
+        }
+        floatL = floatL.coerceIn(0, maxL)
+        floatT = floatT.coerceIn(0, maxT)
+        content.layout(floatL, floatT, floatL + cw, floatT + ch)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        // burilganda — joy sozlamadagi ulushlardan qayta hisoblanadi
+        if (oldw != 0 && (w != oldw)) {
+            floatL = -1; floatT = -1; floatW = -1
+        }
+    }
+
+    private fun saveFloatPosition() {
+        val maxL = max(0, width - content.width)
+        val maxT = max(0, height - sysInsets[2] - content.height)
+        prefs.floatX = if (maxL > 0) content.left.toFloat() / maxL else 0.5f
+        prefs.floatY = if (maxT > 0) 1f - content.top.toFloat() / maxT else 0f
+    }
+
+    /** Suzuvchi klaviatura egallagan joy (oyna koordinatalarida) — faqat shu joy bosiladi, qolgani ilovaga o'tadi */
+    fun floatingTouchRegion(out: Region): Boolean {
+        if (!floatingOn || content.width == 0) return false
+        val loc = IntArray(2)
+        getLocationInWindow(loc)
+        out.set(loc[0] + content.left, loc[1] + content.top, loc[0] + content.right, loc[1] + content.bottom)
+        return true
+    }
+
+    override fun onFloatMoveStart() {
+        dragL = content.left
+        dragT = content.top
+    }
+
+    override fun onFloatMove(dx: Float, dy: Float) {
+        val maxL = max(0, width - content.width)
+        val maxT = max(0, height - sysInsets[2] - content.height)
+        val nl = (dragL + dx).roundToInt().coerceIn(0, maxL)
+        val nt = (dragT + dy).roundToInt().coerceIn(0, maxT)
+        if (nl != content.left) content.offsetLeftAndRight(nl - content.left)
+        if (nt != content.top) content.offsetTopAndBottom(nt - content.top)
+        floatL = nl
+        floatT = nt
+        invalidate()
+    }
+
+    override fun onFloatMoveEnd() {
+        saveFloatPosition()
+        // bosiladigan joy (touch region) yangilansin
+        requestLayout()
+    }
+
+    override fun onFloatResizeStart() {
+        dragW = content.width
+        resizing = true
+    }
+
+    override fun onFloatResize(dx: Float, dy: Float) {
+        val d = if (abs(dx) >= abs(dy)) dx else dy
+        val nw = (dragW + d).roundToInt().coerceIn(minFloatW(width), width)
+        if (abs(nw - content.width) < dp(3f)) return
+        floatW = nw
+        prefs.floatScale = (nw * 100f / max(1, width)).roundToInt().coerceIn(45, 100)
+        applySizes()
+        requestLayout()
+    }
+
+    override fun onFloatResizeEnd() {
+        resizing = false
+        if (floatW > 0) prefs.floatScale = (floatW * 100f / max(1, width)).roundToInt().coerceIn(45, 100)
+        saveFloatPosition()
+        requestLayout()
+    }
+
+    override fun onFloatDock() = setFloating(false)
+
+    override fun onFloatFeedback() = ime.feedback.key(KeyType.CHAR)
+
+    /** Suzuvchi klaviatura foni: yumaloq burchakli "shisha" plastinka, ostida yumshoq soya */
+    private fun drawFloatingBackground(canvas: Canvas, liquid: Boolean, now: Long): Boolean {
+        val r = dp(18f)
+        floatRect.set(content.left.toFloat(), content.top.toFloat(), content.right.toFloat(), content.bottom.toFloat())
+        // soya
+        floatPaint.style = Paint.Style.FILL
+        val layers = 6
+        for (i in layers downTo 1) {
+            val e = dp(2.2f) * i
+            floatPaint.color = if (glass.dark) (0x10 shl 24) or 0x000000 else (0x0B shl 24) or 0x1A2030
+            canvas.drawRoundRect(floatRect.left - e, floatRect.top - e * 0.6f, floatRect.right + e, floatRect.bottom + e * 1.4f,
+                r + e, r + e, floatPaint)
+        }
+        floatPath.reset()
+        floatPath.addRoundRect(floatRect, r, r, Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(floatPath)
+        canvas.translate(floatRect.left, floatRect.top)
+        val cw = content.width
+        val ch = content.height
+        glass.drawBackground(canvas, cw, ch, false, phase)
+        if (bgStamp != 0L) {
+            val bmp = KeyboardBackground.cachedOrLoad(ime, bgStamp, bgBlur) { invalidate() }
+            if (bmp != null) KeyboardBackground.draw(canvas, bmp, cw, ch, glass.dark, bgDim)
+        }
+        canvas.translate(-floatRect.left, -floatRect.top)
+        var animate = false
+        if (liquid && glows.isNotEmpty()) {
+            val it = glows.iterator()
+            while (it.hasNext()) {
+                val gl = it.next()
+                val t = (now - gl.start) / 750f
+                if (t >= 1f) {
+                    it.remove()
+                    continue
+                }
+                val rr = dp(44f) + dp(110f) * (1f - (1f - t) * (1f - t))
+                glass.drawGlow(canvas, gl.x, gl.y, rr, gl.color, (1f - t) * (1f - t) * (1f - t * 0.3f))
+            }
+            if (glows.isNotEmpty()) animate = true
+        }
+        canvas.restore()
+        // nozik qirra (shisha qalinligi)
+        floatPaint.style = Paint.Style.STROKE
+        floatPaint.strokeWidth = dp(1f)
+        floatPaint.color = if (glass.dark) 0x33FFFFFF else 0x1F000000
+        canvas.drawRoundRect(floatRect, r, r, floatPaint)
+        floatPaint.style = Paint.Style.FILL
+        return animate
     }
 
     override fun onAttachedToWindow() {
@@ -230,6 +508,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     }
 
     private fun applyBottomPadding() {
+        if (floatingOn) {
+            content.setPadding(0, dp(2f).toInt(), 0, 0)
+            return
+        }
         val extra = dp(prefs.bottomOffset.coerceIn(0, 60).toFloat() * (if (isLandscape()) 0.5f else 1f)).toInt()
         content.setPadding(sysInsets[0], 0, sysInsets[1], sysInsets[2] + extra)
     }
@@ -280,11 +562,11 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         bgStamp = if (KeyboardBackground.exists(ime)) prefs.bgStamp else 0L
         bgBlur = prefs.bgBlur
         bgDim = prefs.bgDim
-        val key = "$dark|${prefs.blur}|$bgStamp|$bgBlur|$bgDim"
+        val key = "$dark|${prefs.blur}|$bgStamp|$bgBlur|$bgDim|$floatingOn"
         if (!force && key == appliedThemeKey) return
         appliedThemeKey = key
         glass = GlassTheme(dark, density, photo = bgStamp != 0L)
-        blurActive = ime.applyWindowStyle(glass, prefs.blur)
+        blurActive = ime.applyWindowStyle(glass, prefs.blur && !floatingOn, floatingOn)
         invalidateAll()
     }
 
@@ -304,7 +586,14 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val rows = if (prefs.numberRow) 5 else 4
         val land = isLandscape()
         // yonboshda ekran past — tugmalar pastroq bo'ladi (Gboard kabi), aks holda klaviatura ekranni to'sib qo'yardi
-        val rowH = dp(if (land) 40f else 54f) * scale
+        var rowH = dp(if (land) 40f else 54f) * scale
+        // game rejimi: ixcham — o'yin ekrani kamroq to'siladi
+        if (gameActive && prefs.gameCompact) rowH *= 0.86f
+        // suzuvchi: kenglik bilan birga balandlik ham kichrayadi
+        if (floatingOn) {
+            val fs = (if (floatW > 0 && width > 0) floatW.toFloat() / width else prefs.floatScale / 100f).coerceIn(0.45f, 1f)
+            rowH *= 0.45f + 0.55f * fs
+        }
         val newToolbarH = dp(if (land) 40f else 46f).toInt()
         if (newToolbarH != toolbarH) {
             toolbarH = newToolbarH
@@ -335,10 +624,20 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     override fun dispatchDraw(canvas: Canvas) {
         val now = SystemClock.uptimeMillis()
-        val liquid = prefs.liquidEffects
+        val liquid = liquidEffects
         var animate = false
         // orqa fon dog'lari endi qimirlamaydi: doimiy qayta chizish klaviaturani sekinlashtirardi
         lastBgFrame = 0L
+        if (floatingOn) {
+            animate = drawFloatingBackground(canvas, liquid, now)
+        } else drawDockedBackground(canvas, liquid, now).also { animate = it }
+        super.dispatchDraw(canvas)
+        drawTopLayer(canvas, liquid, now)
+        if (animate) postInvalidateOnAnimation()
+    }
+
+    private fun drawDockedBackground(canvas: Canvas, liquid: Boolean, now: Long): Boolean {
+        var animate = false
         glass.drawBackground(canvas, width, height, blurActive, phase)
         if (bgStamp != 0L) {
             val bmp = KeyboardBackground.cachedOrLoad(ime, bgStamp, bgBlur) { invalidate() }
@@ -358,14 +657,22 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             }
             if (glows.isNotEmpty()) animate = true
         }
-        super.dispatchDraw(canvas)
+        return animate
+    }
+
+    private fun drawTopLayer(canvas: Canvas, liquid: Boolean, now: Long) {
         // yorug'lik shisha orqali o'tganday — tugmalar ustida ham yengil rangli nur
         if (liquid && glows.isNotEmpty()) {
+            if (floatingOn) {
+                canvas.save()
+                canvas.clipPath(floatPath)
+            }
             for (gl in glows) {
                 val t = ((now - gl.start) / 750f).coerceIn(0f, 1f)
                 val r = dp(30f) + dp(70f) * (1f - (1f - t) * (1f - t))
                 glass.drawGlow(canvas, gl.x, gl.y, r, gl.color, (1f - t) * (1f - t) * 0.42f)
             }
+            if (floatingOn) canvas.restore()
         }
         if (keyboard.visibility == View.VISIBLE) {
             canvas.save()
@@ -373,7 +680,6 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             keyboard.drawOverlay(canvas)
             canvas.restore()
         }
-        if (animate) postInvalidateOnAnimation()
     }
 
     private fun showPanel(p: Panel) {
@@ -489,7 +795,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     override fun onKeyFeedback(key: Key) = ime.feedback.key(key.type)
 
-    override val liquidEffects: Boolean get() = prefs.liquidEffects
+    // game rejimida animatsiyalar yo'q — har bir kadr o'yinga qoladi
+    override val liquidEffects: Boolean get() = prefs.liquidEffects && !gameActive
 
     override fun onTouchGlow(x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
@@ -523,7 +830,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     override fun onChar(text: String, key: Key) {
         if (panel == Panel.VOICE) showPanel(Panel.KEYS)
         if (panel == Panel.CLIP_EDIT) {
-            clipEditView.setText(clipEditView.text + text)
+            clipEditView.insert(text)
             if (shiftState == 1) {
                 shiftState = 0
                 keyboard.shiftState = 0
@@ -558,6 +865,11 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 return
             }
         }
+        // ".com", "@gmail.com" kabi domenlar: oldingi so'zdan keyin avtomatik qo'yilgan bo'shliqni olib tashlaymiz
+        if (!single && autoSpaced && (text[0] == '.' || text[0] == '@') && textBefore(ic).endsWith(" ")) {
+            ic.deleteSurroundingText(1, 0)
+            cDelete(1)
+        }
         val separator = single && !text[0].isLetterOrDigit() && !isApostrophe(text[0])
         if (separator) learnPreviousWord(ic)
         ic.commitText(text, 1)
@@ -579,10 +891,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         if (panel == Panel.CLIP_EDIT) {
             when (key.type) {
                 KeyType.SPACE -> {
-                    clipEditView.setText(clipEditView.text + " "); return
+                    clipEditView.insert(" "); return
                 }
                 KeyType.ENTER -> {
-                    clipEditView.setText(clipEditView.text + "\n"); return
+                    clipEditView.insert("\n"); return
                 }
                 KeyType.EMOJI, KeyType.GLOBE -> return
                 else -> {}
@@ -605,8 +917,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     override fun onBackspace(repeat: Boolean) {
         if (panel == Panel.VOICE) showPanel(Panel.KEYS)
         if (panel == Panel.CLIP_EDIT) {
-            val t = clipEditView.text
-            if (t.isNotEmpty()) clipEditView.setText(t.substring(0, t.length - lastGraphemeLength(t)))
+            clipEditView.backspace()
             return
         }
         if (panel == Panel.EMOJI_SEARCH) {
@@ -624,6 +935,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     }
 
     override fun onCursorMove(dir: Int) {
+        if (panel == Panel.CLIP_EDIT) {
+            clipEditView.moveCursor(dir)
+            return
+        }
         if (panel == Panel.EMOJI_SEARCH || panel == Panel.TRANSLATE) return
         markEdit()
         autoSpaced = false
@@ -904,10 +1219,13 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         get() = if (prefs.languages.size > 1) lang.short else ""
 
     override val recentClip: String?
-        get() = if (variant == FieldVariant.PASSWORD || editorInfo == null) null else ime.recentClip()
+        get() = if (!prefs.clipStrip || variant == FieldVariant.PASSWORD || editorInfo == null) null else ime.recentClip()
 
     override val voiceStatus: String get() = voiceStatusText
     override val voiceLevel: Float get() = voiceLevelValue
+    override val voiceLangLabel: String get() = VoiceInput.nameOf(voiceTag())
+
+    private fun voiceTag(): String = prefs.voiceLang.let { if (it == "auto" || it.isBlank()) VoiceInput.tagFor(lang) else it }
 
     /** Boshqa ilovada nusxa olindi — taklif qatorida ko'rsatamiz */
     fun onClipboardChanged() {
@@ -942,6 +1260,19 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             ToolbarView.ACTION_TRANSLATE -> showPanel(Panel.TRANSLATE)
             ToolbarView.ACTION_VOICE -> startVoice()
             ToolbarView.ACTION_VOICE_STOP -> showPanel(Panel.KEYS)
+            ToolbarView.ACTION_VOICE_LANG -> {
+                // keyingi til; tinglash yangi til bilan qayta boshlanadi
+                val list = VoiceInput.choices.map { it.first }
+                val cur = list.indexOf(voiceTag())
+                prefs.voiceLang = list[(cur + 1) % list.size]
+                voice.stop()
+                ic()?.let { if (voiceSegStarted) it.finishComposingText() }
+                cReset()
+                voiceSegStarted = false
+                voiceStatusText = "Gapiring…"
+                toolbar.invalidate()
+                voice.start(voiceTag())
+            }
             ToolbarView.ACTION_PASTE_CLIP -> {
                 val t = ime.recentClip()
                 ime.dismissRecentClip()
@@ -962,6 +1293,15 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             ToolbarView.ACTION_CLEAR_CLIPS -> {
                 ime.clearClips()
                 clipPanel.refresh()
+            }
+            ToolbarView.ACTION_GAME -> {
+                // 🎮 bosildi: shu ilovada game rejimini o'chiramiz (☰ menyudan qayta yoqiladi)
+                setGameHere(false)
+                toast("Game rejimi bu ilovada oʻchirildi. Qayta yoqish: ☰ menyu")
+            }
+            ToolbarView.ACTION_FLOAT -> {
+                setFloating(!floatingOn)
+                if (panel == Panel.MENU) menuPanel.rebuild()
             }
         }
     }
@@ -995,6 +1335,12 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 ime.feedback.key(KeyType.CHAR) // sinab ko'rish uchun
             }
             "background" -> applyTheme(force = true)
+            "game" -> refreshGame()
+            "gamesize" -> if (gameActive) {
+                applySizes()
+                rebuildLayout()
+            }
+            "floating" -> setFloating(prefs.floating)
         }
         toolbar.invalidate()
     }
@@ -1231,7 +1577,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         voiceLevelValue = 0f
         voiceSegStarted = false
         showPanel(Panel.VOICE)
-        voice.start(VoiceInput.tagFor(lang))
+        voice.start(voiceTag())
     }
 
     private fun endVoice() {

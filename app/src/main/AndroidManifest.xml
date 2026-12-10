@@ -12,10 +12,15 @@
     <!-- ovoz bilan yozish (faqat 🎤 bosilganda) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- Android 11+: nutqni aniqlash xizmatini ko'ra olish uchun -->
+    <!-- Android 11+: nutqni aniqlash xizmatini ko'ra olish uchun;
+         ilovalar ro'yxati — game rejimi qaysi ilova o'yin ekanini bilishi uchun (ilovalar ma'lumoti hech qayerga yuborilmaydi) -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
 

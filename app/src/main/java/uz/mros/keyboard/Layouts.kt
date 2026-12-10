@@ -258,15 +258,25 @@ object Layouts {
         keys.add(Key(switchType, switchLabel, width = 1.45f))
         keys.add(second)
         when (o.variant) {
-            FieldVariant.EMAIL -> keys.add(Key(KeyType.CHAR, "@", "@", 1f, listOf(".com", ".uz", ".ru", "_", "-")))
-            FieldVariant.URL -> keys.add(Key(KeyType.CHAR, "/", "/", 1f, listOf(".com", ".uz", ":", "_", "-")))
+            FieldVariant.EMAIL -> keys.add(Key(KeyType.CHAR, "@", "@", 1f,
+                listOf("@gmail.com", "@mail.ru", "@yandex.ru", BR, ".com", ".uz", ".ru", "_", "-")))
+            FieldVariant.URL -> keys.add(Key(KeyType.CHAR, "/", "/", 1f,
+                listOf("https://", "www.", BR, ".com", ".uz", ".ru", ":", "_", "-")))
             else -> keys.add(Key(KeyType.CHAR, ",", ",", 1f, listOf(";", ":", "'", "\"", "(", ")")))
         }
         keys.add(Key(KeyType.SPACE, " ", " ", 3.85f))
-        keys.add(Key(KeyType.CHAR, ".", ".", 1f, listOf("?", "!", ",", "'", "\"", ":", ";", "-", "…")))
+        // "." bosib turilganda: pastki qator — tinish belgilari, tepada — domenlar va pochtalar
+        keys.add(Key(KeyType.CHAR, ".", ".", 1f, DOT_ALTS))
         keys.add(Key(KeyType.ENTER, width = 1.6f))
         return Row(keys, fill = true)
     }
+
+    private const val BR = KeyboardView.ROW_BREAK
+    private val DOT_ALTS = listOf(
+        "?", "!", ",", "…", "-", "'", "\"", ":", ";", BR,
+        ".com", ".uz", ".ru", ".net", ".org", BR,
+        "mail.ru", "@gmail.com", "@mail.ru", "www.", ".html",
+    )
 
     private fun sym(s: String, vararg alts: String) = Key(KeyType.CHAR, s, s, 1f, alts.toList())
 

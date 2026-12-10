@@ -1,11 +1,13 @@
 package uz.mros.keyboard
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.speech.RecognitionListener
+import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 
@@ -48,12 +50,30 @@ class VoiceInput(private val ctx: Context, private val listener: Listener) {
         listen()
     }
 
+    /**
+     * Qaysi nutq xizmati: Google ilovasining onlayn xizmati o'zbek (va boshqa ko'p) tillarni biladi.
+     * Telefonning standart xizmati (ko'pincha oflayn model) qo'llamagan tilni jimgina inglizchaga
+     * almashtirib yuborardi — shuning uchun avval Google ilovasini tanlaymiz.
+     */
+    private fun pickService(): ComponentName? = try {
+        val list = ctx.packageManager.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0)
+        val names = list.mapNotNull { it.serviceInfo }.map { ComponentName(it.packageName, it.name) }
+        names.firstOrNull { it.packageName == GOOGLE_APP } ?: names.firstOrNull { it.packageName.startsWith("com.google.") }
+    } catch (_: Exception) {
+        null
+    }
+
     private fun listen() {
         destroyRecognizer()
         val r = try {
-            SpeechRecognizer.createSpeechRecognizer(ctx)
+            val svc = pickService()
+            if (svc != null) SpeechRecognizer.createSpeechRecognizer(ctx, svc) else SpeechRecognizer.createSpeechRecognizer(ctx)
         } catch (_: Exception) {
-            null
+            try {
+                SpeechRecognizer.createSpeechRecognizer(ctx)
+            } catch (_: Exception) {
+                null
+            }
         }
         if (r == null) {
             finish("Ovozni aniqlash xizmati topilmadi")
@@ -111,6 +131,10 @@ class VoiceInput(private val ctx: Context, private val listener: Listener) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
+            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, true)
+            putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf(lang))
+            // oflayn model o'zbek tilini bilmaydi — onlayn aniqlash
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
@@ -151,6 +175,18 @@ class VoiceInput(private val ctx: Context, private val listener: Listener) {
     }
 
     companion object {
+        private const val GOOGLE_APP = "com.google.android.googlequicksearchbox"
+
+        /** Ovozli yozish uchun tanlanadigan tillar: kod → (nutq tili, nom) */
+        val choices: List<Pair<String, String>> = listOf(
+            "uz-UZ" to "Oʻzbekcha", "ru-RU" to "Русский", "en-US" to "English", "tr-TR" to "Türkçe",
+            "kk-KZ" to "Қазақша", "ky-KG" to "Кыргызча", "tg-TJ" to "Тоҷикӣ", "tk-TM" to "Türkmençe",
+            "az-AZ" to "Azərbaycanca", "uk-UA" to "Українська", "de-DE" to "Deutsch", "fr-FR" to "Français",
+            "es-ES" to "Español", "ar-SA" to "العربية",
+        )
+
+        fun nameOf(tag: String): String = choices.firstOrNull { it.first == tag }?.second ?: tag
+
         /** Klaviatura tili → nutq tili */
         fun tagFor(l: Lang): String = when (l) {
             Lang.UZ, Lang.UZC -> "uz-UZ"

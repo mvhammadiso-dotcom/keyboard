@@ -27,6 +27,11 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
         fun onMenuChanged(what: String)
         fun onMenuFeedback()
         fun onOpenApp()
+        /** Hozirgi ilovada game rejimi yoqiqmi */
+        val gameActive: Boolean
+        /** Shu ilova uchun game rejimini qo'lda tanlash mumkinmi */
+        val canSetGameHere: Boolean
+        fun setGameHere(on: Boolean)
     }
 
     private val density = resources.displayMetrics.density
@@ -85,6 +90,14 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
     fun rebuild() {
         val p = host.prefs
         items.clear()
+        items.add(Header("REJIMLAR"))
+        items.add(Toggle("🪟", "Suzuvchi klaviatura", { p.floating }, { p.floating = it }, "floating"))
+        items.add(Segment("🎮", "Game rejimi", listOf("Avto", "Doim", "Oʻchiq"), { p.gameMode }, { true },
+            { p.gameMode = it }, "game"))
+        if (host.canSetGameHere) {
+            items.add(Toggle("🕹️", "Shu ilovada game", { host.gameActive }, { host.setGameHere(it) }, "game"))
+        }
+        items.add(Toggle("📐", "Game: ixcham klaviatura", { p.gameCompact }, { p.gameCompact = it }, "gamesize"))
         items.add(Header("KOʻRINISH"))
         items.add(Segment("🎨", "Mavzu", listOf("Tizim", "Oq", "Qora"), { p.theme }, { true }, { p.theme = it }, "theme"))
         items.add(Segment("😀", "Emoji", listOf("3D Noto", "Tizim", "Shaxsiy"), { p.emojiStyle }, { i ->

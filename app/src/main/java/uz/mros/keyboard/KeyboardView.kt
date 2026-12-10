@@ -423,11 +423,17 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
     private val bubbleSpring = Spring(1f, 0f, 1f)
     private var overlayFrame = 0L
 
+    /** Bosib turilganda chiqadigan variantlar. Bir nechta qator bo'lishi mumkin: 0-qator — barmoqqa eng yaqin (pastki). */
     private class AltPopup(
-        val key: Key, val items: List<String>, val rect: RectF, val cellW: Float, val reversed: Boolean,
-        val isLanguage: Boolean,
+        val key: Key, val items: List<String>, val rowStart: IntArray, val rowSize: IntArray,
+        val rect: RectF, val rowH: Float, val reversed: Boolean, val isLanguage: Boolean,
     ) {
         var selected = 0
+        fun rowOf(i: Int): Int {
+            var r = rowStart.size - 1
+            while (r > 0 && rowStart[r] > i) r--
+            return r
+        }
     }
 
     private var popup: AltPopup? = null
@@ -524,39 +530,76 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         c.drawText(previewText, bl + bw / 2f, centerY(bubblePaint, bt + (y0 - bt) / 2f), bubblePaint)
     }
 
+    private fun popupCell(p: AltPopup, i: Int, out: RectF) {
+        val r = p.rowOf(i)
+        val n = p.rowSize[r]
+        val col = i - p.rowStart[r]
+        val cw = p.rect.width() / n
+        val slot = if (p.reversed) n - 1 - col else col
+        val left = p.rect.left + slot * cw
+        val bottom = p.rect.bottom - r * p.rowH
+        out.set(left + dp(3f), bottom - p.rowH + dp(4f), left + cw - dp(3f), bottom - dp(4f))
+    }
+
+    private fun popupTextSize(t: String, isLanguage: Boolean): Float = when {
+        isLanguage -> labelSize
+        t.length > 5 -> letterSize * 0.52f
+        t.length > 2 -> letterSize * 0.6f
+        else -> letterSize * 0.95f
+    }
+
     private fun drawPopup(c: Canvas, p: AltPopup, g: GlassTheme) {
         g.drawGlass(c, p.rect, keyRadius * 1.25f, GlassTheme.Fill.BUBBLE)
+        if (p.rowSize.size > 1) {
+            // qatorlar orasida nozik ajratuvchi chiziq
+            bubblePaint.color = g.divider
+            for (r in 1 until p.rowSize.size) {
+                val y = p.rect.bottom - r * p.rowH
+                c.drawRect(p.rect.left + dp(10f), y - dp(0.5f), p.rect.right - dp(10f), y + dp(0.5f), bubblePaint)
+            }
+        }
         for (i in p.items.indices) {
-            val slot = if (p.reversed) p.items.size - 1 - i else i
-            val left = p.rect.left + slot * p.cellW
-            tmpRect.set(left + dp(3f), p.rect.top + dp(4f), left + p.cellW - dp(3f), p.rect.bottom - dp(4f))
+            popupCell(p, i, tmpRect)
             if (i == p.selected) g.fillRound(c, tmpRect, keyRadius, g.accent)
             bubblePaint.color = if (i == p.selected) g.textAccent else g.text
             val t = p.items[i]
-            bubblePaint.textSize = when {
-                p.isLanguage -> labelSize
-                t.length > 2 -> letterSize * 0.6f
-                else -> letterSize * 0.95f
-            }
+            bubblePaint.textSize = popupTextSize(t, p.isLanguage)
+            val avail = tmpRect.width() - dp(4f)
+            val tw = bubblePaint.measureText(t)
+            if (tw > avail && avail > 0f) bubblePaint.textSize *= avail / tw
             c.drawText(t, tmpRect.centerX(), centerY(bubblePaint, tmpRect.centerY()), bubblePaint)
         }
     }
 
-    private fun alternatesFor(k: Key): List<String> {
+    /** Variantlar qatorlarga bo'lingan: Layouts'da "\n" — yangi qator belgisi. */
+    private fun alternatesFor(k: Key): List<List<String>> {
         if (k.alternates.isEmpty()) return emptyList()
-        return if (k.isLetter && shiftState > 0) k.alternates.map { it.uppercase() } else k.alternates
+        val up = k.isLetter && shiftState > 0
+        val rows = ArrayList<List<String>>()
+        var cur = ArrayList<String>()
+        for (a in k.alternates) {
+            if (a == ROW_BREAK) {
+                if (cur.isNotEmpty()) rows.add(cur)
+                cur = ArrayList()
+            } else cur.add(if (up) a.uppercase() else a)
+        }
+        if (cur.isNotEmpty()) rows.add(cur)
+        return rows
     }
 
-    private fun openPopup(k: Key, items: List<String>, isLanguage: Boolean, selected: Int) {
-        val n = items.size
-        var cellW = max(k.rect.width(), dp(34f))
-        if (isLanguage) {
-            bubblePaint.textSize = labelSize
-            cellW = items.maxOf { bubblePaint.measureText(it) } + dp(26f)
-        }
+    private fun openPopup(k: Key, rows: List<List<String>>, isLanguage: Boolean, selected: Int) {
+        if (rows.isEmpty()) return
         val maxW = width - dp(4f)
-        if (cellW * n > maxW) cellW = maxW / n
-        val totalW = cellW * n
+        var totalW = 0f
+        for (row in rows) {
+            var cw = max(k.rect.width(), dp(34f))
+            for (t in row) {
+                bubblePaint.textSize = popupTextSize(t, isLanguage)
+                if (isLanguage || t.length > 1) cw = max(cw, bubblePaint.measureText(t) + dp(if (isLanguage) 26f else 18f))
+            }
+            totalW = max(totalW, cw * row.size)
+        }
+        totalW = min(totalW, maxW)
         val growLeft = !isLanguage && k.rect.centerX() > width / 2f
         var left = when {
             isLanguage -> k.rect.centerX() - totalW / 2f
@@ -564,21 +607,33 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
             else -> k.rect.left
         }
         left = left.coerceIn(dp(2f), max(dp(2f), width - dp(2f) - totalW))
-        val ph = if (isLanguage) dp(46f) else k.rect.height() * 1.05f
+        var rh = if (isLanguage) dp(46f) else k.rect.height() * (if (rows.size > 1) 0.92f else 1.05f)
         val limitTop = -host.overlaySpaceAbove() + dp(2f)
-        val top = max(limitTop, k.rect.top - ph - dp(6f))
-        val p = AltPopup(k, items, RectF(left, top, left + totalW, top + ph), cellW, growLeft, isLanguage)
-        p.selected = selected.coerceIn(0, n - 1)
+        val bottom = k.rect.top - dp(6f)
+        if (bottom - rh * rows.size < limitTop) rh = max(dp(30f), (bottom - limitTop) / rows.size)
+        val top = max(limitTop, bottom - rh * rows.size)
+        val items = ArrayList<String>()
+        val starts = IntArray(rows.size)
+        val sizes = IntArray(rows.size)
+        rows.forEachIndexed { r, row ->
+            starts[r] = items.size
+            sizes[r] = row.size
+            items.addAll(row)
+        }
+        val p = AltPopup(k, items, starts, sizes, RectF(left, top, left + totalW, top + rh * rows.size), rh, growLeft, isLanguage)
+        p.selected = selected.coerceIn(0, items.size - 1)
         popup = p
         previewKey = null
         host.requestOverlayRedraw()
     }
 
-    private fun updatePopup(x: Float) {
+    private fun updatePopup(x: Float, y: Float) {
         val p = popup ?: return
-        var slot = ((x - p.rect.left) / p.cellW).toInt()
-        slot = slot.coerceIn(0, p.items.size - 1)
-        val idx = if (p.reversed) p.items.size - 1 - slot else slot
+        val r = ((p.rect.bottom - y) / p.rowH).toInt().coerceIn(0, p.rowSize.size - 1)
+        val n = p.rowSize[r]
+        val slot = ((x - p.rect.left) / (p.rect.width() / n)).toInt().coerceIn(0, n - 1)
+        val col = if (p.reversed) n - 1 - slot else slot
+        val idx = p.rowStart[r] + col
         if (idx != p.selected) {
             p.selected = idx
             host.requestOverlayRedraw()
@@ -707,7 +762,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         val k = p.key ?: return
         if (p.consumed) return
         if (p.popupActive) {
-            updatePopup(x)
+            updatePopup(x, y)
             return
         }
         when (k.type) {
@@ -789,7 +844,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
                 val langs = host.languageItems()
                 if (langs.size > 1) {
                     p.popupActive = true
-                    openPopup(k, langs + "⌨", true, host.currentLanguageIndex())
+                    openPopup(k, listOf(langs + "⌨"), true, host.currentLanguageIndex())
                     host.onKeyFeedback(k)
                 } else {
                     p.consumed = true
@@ -827,5 +882,6 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
     companion object {
         private const val RIPPLE_MS = 620L
         private const val LONG_PRESS_MS = 420L
+        const val ROW_BREAK = "\n"
     }
 }

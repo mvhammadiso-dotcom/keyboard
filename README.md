@@ -12,7 +12,10 @@ Android uchun Gboard'ga o'xshash klaviatura — **Liquid Glass** (shisha) dizayn
 - So'z takliflari (o'zbek, rus, ingliz) + siz yozgan so'zlarni o'rganish
 - iOS uslubidagi emoji panel: gorizontal varaqlash, bo'limlar, "tez-tez ishlatiladi", **qidiruv** (o'zbek/rus/ingliz so'zlar bilan), **teri rangini tanlash** (emoji ustida bosib turing)
 - Bufer (clipboard) tarixi — bir bosishda joylash; bosib turish: qadash, tahrirlash, o'chirish. Yangi nusxa taklif qatorida chiqadi
-- **Ovoz bilan yozish** (🎤) — telefonning nutqni aniqlash xizmati orqali
+- **Ovoz bilan yozish** (🎤) — Google nutqni aniqlash orqali; tilni yozish paytida almashtirish mumkin (oʻzbekcha, ruscha, inglizcha va boshqalar)
+- **Nuqtani bosib turish**: tinish belgilari va domenlar — .com .uz .ru .net .org mail.ru @gmail.com www.
+- **Suzuvchi klaviatura**: ekranning istalgan joyiga surish, burchakdan cho'zib kattalashtirish/kichiklashtirish
+- **Game rejimi**: o'yinlarda avtomatik (yoki doim / o'chiq / ilova bo'yicha qo'lda) — takliflarsiz, animatsiyasiz, ixcham
 - Raqam maydonlari uchun alohida raqam paneli, email/havola maydonlari uchun @ va / tugmalari
 - **?123 → 123**: telefon teruvchisi kabi katta raqamlar (1 2 3 / 4 5 6 / 7 8 9 / * 0 #), pastida bo'shliq
 - **☰ menyu** (klaviaturaning o'zida): mavzu Tizim/Oq/Qora, tugma ovozi, tebranish, balandlik, tillar; emoji tugmasini bosib turish ham ochadi
@@ -66,3 +69,7 @@ Sozlamalarda "Emoji uslubi: 3D / Tizim" tanlanadi.
 ## Ilova ikonkasi
 3D shisha ikonka `tools/make_icon.py` bilan yaratiladi (yorug' — `mipmap-*`, qorong'i — `mipmap-night-*`):
 `python3 tools/make_icon.py app/src/main/res`
+
+Sozlamalar oynasidagi 3D shisha ikonkalar (`drawable-nodpi/gi_*.webp`) — `tools/make_settings_icons.py`
+(Material Symbols Rounded shrifti, Apache 2.0):
+`python3 tools/make_settings_icons.py MaterialSymbolsRounded.ttf app/src/main/res/drawable-nodpi`

@@ -1,6 +1,7 @@
 package uz.mros.keyboard
 
 import android.content.ClipboardManager
+import android.content.pm.ApplicationInfo
 import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
@@ -67,6 +68,26 @@ class MrosKeyboardService : InputMethodService() {
         root?.onSelectionUpdate(newSelStart, newSelEnd)
     }
 
+    private val touchRegion = android.graphics.Region()
+
+    /**
+     * Suzuvchi klaviatura: oyna butun ekranni egallaydi, lekin ilova kichraymaydi (contentTop = oyna balandligi)
+     * va faqat klaviatura turgan joy bosiladi — qolgan joy bosilganda ilovaga o'tadi.
+     */
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        val r = root ?: return
+        if (!r.isFloating) return
+        val decor = window?.window?.decorView ?: return
+        val h = decor.height
+        if (h <= 0) return
+        if (!r.floatingTouchRegion(touchRegion)) return
+        outInsets.contentTopInsets = h
+        outInsets.visibleTopInsets = h
+        outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+        outInsets.touchableRegion.set(touchRegion)
+    }
+
     /** Landshaftda ham to'liq ekranli tahrir oynasi ochilmasin. */
     override fun onEvaluateFullscreenMode(): Boolean = false
 
@@ -78,6 +99,23 @@ class MrosKeyboardService : InputMethodService() {
         suggest.save()
         root = null
         super.onDestroy()
+    }
+
+    private val gameCache = HashMap<String, Boolean>()
+
+    /** Ilova o'yinmi? (Play Market'dagi "O'yinlar" toifasi yoki eski isGame belgisi) */
+    fun isGameApp(pkg: String?): Boolean {
+        if (pkg.isNullOrEmpty() || pkg == packageName) return false
+        gameCache[pkg]?.let { return it }
+        val r = try {
+            val ai = packageManager.getApplicationInfo(pkg, 0)
+            @Suppress("DEPRECATION")
+            ai.category == ApplicationInfo.CATEGORY_GAME || (ai.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+        } catch (_: Exception) {
+            false
+        }
+        gameCache[pkg] = r
+        return r
     }
 
     /** Sozlamalar oynasida "so'zlarni tozalash" bosilgan bo'lsa — xotiradagilarni ham tozalaymiz. */
@@ -96,7 +134,7 @@ class MrosKeyboardService : InputMethodService() {
     private var blurWasOn = false
     private var lightNavApplied: Boolean? = null
 
-    fun applyWindowStyle(g: GlassTheme, wantBlur: Boolean): Boolean {
+    fun applyWindowStyle(g: GlassTheme, wantBlur: Boolean, floating: Boolean = false): Boolean {
         val w = window?.window ?: return false
         var blur = false
         if (wantBlur && Build.VERSION.SDK_INT >= 31) {
@@ -114,8 +152,14 @@ class MrosKeyboardService : InputMethodService() {
                 if (blurWasOn && Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(0)
                 blurWasOn = false
             }
+            // suzuvchi klaviaturada oyna butunlay shaffof — ostidagi ilova ko'rinib turadi
             @Suppress("DEPRECATION")
-            w.navigationBarColor = if (blur) g.blurTint else g.bgBottom
+            w.navigationBarColor = when {
+                floating -> 0
+                blur -> g.blurTint
+                else -> g.bgBottom
+            }
+            if (Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false
             val wantLight = !g.dark
             if (lightNavApplied == wantLight) return blur
             lightNavApplied = wantLight

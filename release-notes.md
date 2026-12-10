@@ -1,7 +1,8 @@
-MROS Keyboard 10.7
+MROS Keyboard 10.8
 
-• Tezroq yozish: tugma fonlari bir marta chiziladi va qayta ishlatiladi, tebranish va ovoz alohida oqimda, ilovadan matn soʻrash deyarli yoʻq — klaviatura bosishga darhol javob beradi
-• Bufer: yozuvni bosib turing (yoki ⋯) — Qadash, Tahrirlash, Oʻchirish. Qadalganlar tepada turadi va tozalashda oʻchmaydi
-• Nusxa olgan matningiz taklif qatorida chiqadi — bir bosishda joylang, ✕ bilan yoping
-• Ovoz bilan yozish: yuqoridagi 🎤 tugmasi (birinchi marta mikrofonga ruxsat soʻraladi)
-• Yangi versiya chiqqanda bildirishnoma tezroq keladi (har soatda tekshiriladi) va “Yangilash” tugmasi bor
+• Ovozli yozish: oʻzbekcha nutq endi oʻzbekcha yoziladi. Yozish paytida yuqoridagi til tugmasi bilan tilni almashtiring
+• Nuqtani bosib turing — .com .uz .ru .net .org mail.ru @gmail.com www. chiqadi
+• Suzuvchi klaviatura: ☰ menyu → “Suzuvchi klaviatura”. Pastki tutqichdan surib koʻchiring, oʻng burchakdan choʻzib kattalashtiring, ⤓ — joyiga qaytaradi
+• Game rejimi: oʻyinlarda oʻzi yoqiladi (takliflarsiz, animatsiyasiz, ixcham). Avto / Doim / Oʻchiq yoki har bir ilova uchun qoʻlda
+• Bufer: uzun matnni tahrirlashda istalgan joyni bosib kursor qoʻying, matnni yuqoriga-pastga suring
+• Ilova yangi dizaynda: 3D shisha ikonkalar, shisha kartalar, yorugʻ va qorongʻi mavzu, suyuq shisha qidiruv tugmasi. Barcha sozlamalar shu yerda

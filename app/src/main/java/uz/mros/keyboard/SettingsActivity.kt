@@ -22,6 +22,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -39,11 +40,9 @@ class SettingsActivity : Activity() {
     private val accent = 0xFF0A84FF.toInt()
     private val green = 0xFF34C759.toInt()
     private val red = 0xFFFF3B30.toInt()
-    private val textColor get() = if (dark) Color.WHITE else 0xFF000000.toInt()
+    private val textColor get() = if (dark) Color.WHITE else 0xFF0B0B0F.toInt()
     private val subColor get() = if (dark) 0x99EBEBF5.toInt() else 0x993C3C43.toInt()
-    private val cardColor get() = if (dark) 0xFF1C1C1E.toInt() else Color.WHITE
-    private val bgColor get() = if (dark) Color.BLACK else 0xFFF2F2F7.toInt()
-    private val sepColor get() = if (dark) 0x5C545458 else 0x4A3C3C43
+    private val sepColor get() = if (dark) 0x26FFFFFF else 0x1F3C3C43
 
     // iOS ikonka ranglari
     private val cBlue = 0xFF0A84FF.toInt()
@@ -63,7 +62,7 @@ class SettingsActivity : Activity() {
     private lateinit var step2Btn: TextView
 
     private var updateSub: TextView? = null
-    private var updateTile: Icon3D? = null
+    private var updateTile: GlassIcon? = null
     private var fontSub: TextView? = null
     private var bgSub: TextView? = null
     private var emojiSegPaint: ((Int) -> Unit)? = null
@@ -74,7 +73,7 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        dark = isDarkTheme()
         buildUi()
         UpdateJobService.ensureScheduled(this)
         if (!prefs.sp.getBoolean("notif_asked", false)) {
@@ -103,7 +102,7 @@ class SettingsActivity : Activity() {
         i.removeExtra(Notifier.EXTRA_OPEN)
         when (what) {
             Notifier.OPEN_UPDATE -> checkUpdates(true)
-            OPEN_MIC -> askMicPermission()
+            OPEN_MIC -> askMicPermission(fromKeyboard = true)
             Notifier.OPEN_GUIDE -> {
                 prefs.lastSeenVersion = Updater.currentVersion(this)
                 showGuide(true)
@@ -120,10 +119,28 @@ class SettingsActivity : Activity() {
 
     // ======================= UI =======================
 
+    /** Qidiruv uchun: har bir bo'lim va undagi qatorlar */
+    private class SectionRef(val title: String, val wrap: LinearLayout, val card: LinearLayout, val footer: TextView?)
+
+    private val sections = ArrayList<SectionRef>()
+    private var curSection: SectionRef? = null
+    private val searchIndex = HashMap<View, String>()
+    private var statusCard: View? = null
+    private var emptyView: TextView? = null
+    private var titleView: TextView? = null
+    private var morph: GlassMorphSearch? = null
+
     private fun buildUi() {
+        sections.clear()
+        searchIndex.clear()
+        curSection = null
+        val root = FrameLayout(this)
+        root.background = GlassBackdrop(dark)
         val scroll = ScrollView(this)
-        scroll.setBackgroundColor(bgColor)
         scroll.isFillViewport = true
+        scroll.isVerticalScrollBarEnabled = false
+        scroll.overScrollMode = View.OVER_SCROLL_NEVER
+        root.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
         col.setPadding(dp(16f), dp(8f), dp(16f), dp(40f))
@@ -134,47 +151,118 @@ class SettingsActivity : Activity() {
             insets
         }
 
-        // Katta sarlavha
-        col.addView(TextView(this).apply {
-            text = "Klaviatura"
-            textSize = 34f
+        // Sarlavha + suyuq shisha qidiruv tugmasi
+        val header = FrameLayout(this)
+        val title = TextView(this).apply {
+            text = "Sozlamalar"
+            textSize = 32f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(textColor)
-            setPadding(dp(4f), dp(24f), 0, dp(14f))
+            setPadding(dp(4f), 0, 0, 0)
+        }
+        titleView = title
+        header.addView(title, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.START or Gravity.CENTER_VERTICAL))
+        val m = GlassMorphSearch(this, dark, "Sozlamani qidirish…")
+        m.onProgress = { p ->
+            title.alpha = 1f - p
+            title.translationX = -dp(14f) * p.toFloat()
+        }
+        m.onQuery = { q -> applyFilter(q) }
+        header.addView(m, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER_VERTICAL))
+        morph = m
+        col.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(14f); bottomMargin = dp(10f)
         })
 
         buildStatusCard(col)
 
+        emptyView = TextView(this).apply {
+            text = "Hech narsa topilmadi"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(subColor)
+            setPadding(0, dp(40f), 0, dp(40f))
+            visibility = View.GONE
+        }
+        col.addView(emptyView)
+
         // YANGILANISHLAR
         val upd = section(col, "YANGILANISHLAR", null)
-        val spin = Icon3D(this, R.drawable.ic3d_sync, cGreen, spin = true)
+        val spin = GlassIcon(this, R.drawable.gi_tile_green, 40f, { c, x, y, s, p -> Icons.sync(c, x, y, s, p) }, spin = true)
         updateTile = spin
         val updRow = row(upd, spin, "Yangilanishlarni tekshirish", updateStatusText(), chevron())
         updateSub = subtitleOf(updRow)
         updRow.setOnClickListener { checkUpdates(true) }
         separator(upd)
-        switchRow(upd, icon3d(R.drawable.ic3d_download, cBlue), "Avtomatik yangilash",
+        switchRow(upd, gi(R.drawable.gi_download), "Avtomatik yangilash",
             "Wi-Fi'da yangi versiyani oʻzi yuklab oʻrnatadi", prefs.autoUpdate) {
             prefs.autoUpdate = it
             UpdateJobService.ensureScheduled(this)
         }
         separator(upd)
-        switchRow(upd, icon3d(R.drawable.ic3d_bell, cRed), "Yangilanish bildirishnomalari",
+        switchRow(upd, gi(R.drawable.gi_bell), "Yangilanish bildirishnomalari",
             "Yangi versiya chiqsa xabar beradi", prefs.updateNotify) {
             prefs.updateNotify = it
             if (it) askNotificationPermission()
             UpdateJobService.ensureScheduled(this)
         }
         separator(upd)
-        row(upd, icon3d(R.drawable.ic3d_info, cOrange), "Qoʻllanma va yangiliklar",
+        row(upd, gi(R.drawable.gi_guide), "Qoʻllanma va yangiliklar",
             "Ilovani qanday ishlatish", chevron()).setOnClickListener { showGuide(false) }
+
+        // REJIMLAR: suzuvchi klaviatura va game
+        val modes = section(col, "REJIMLAR",
+            "Suzuvchi klaviatura: pastki tutqichdan surib koʻchiring, oʻng burchakdan choʻzib kattalashtiring, ⤓ — joyiga qaytaradi. " +
+                "Game rejimi oʻyinlarda oʻzi yoqiladi: takliflar va animatsiyalarsiz, ixcham va tez.")
+        switchRow(modes, gi(R.drawable.gi_floating), "Suzuvchi klaviatura",
+            "Ekranning istalgan joyiga koʻchiring", prefs.floating) {
+            prefs.floating = it
+            prefs.floatStamp = System.currentTimeMillis()
+        }
+        separator(modes)
+        sliderRow(modes, gi(R.drawable.gi_size), "Suzuvchi kengligi", 45, 100, prefs.floatScale.coerceIn(45, 100), "%") {
+            prefs.floatScale = it
+            prefs.floatStamp = System.currentTimeMillis()
+        }
+        separator(modes)
+        row(modes, gi(R.drawable.gi_move), "Joyini tiklash", "Pastga, oʻrtaga qaytaradi", chevron()).setOnClickListener {
+            prefs.floatX = 0.5f
+            prefs.floatY = 0.12f
+            prefs.floatStamp = System.currentTimeMillis()
+            toast("Joyi tiklandi")
+        }
+        separator(modes)
+        segmentRow(modes, gi(R.drawable.gi_game), "Game rejimi",
+            listOf("Avto", "Doim", "Oʻchiq"), prefs.gameMode) { prefs.gameMode = it }
+        separator(modes)
+        switchRow(modes, gi(R.drawable.gi_compact), "Game: ixcham klaviatura",
+            "Oʻyin ekrani kamroq toʻsiladi", prefs.gameCompact) { prefs.gameCompact = it }
+        separator(modes)
+        val gameRow = row(modes, gi(R.drawable.gi_apps), "Game ilovalar roʻyxati", gameListText(), chevron())
+        gameRow.setOnClickListener {
+            if (prefs.gameApps.isEmpty() && prefs.noGameApps.isEmpty()) {
+                toast("Roʻyxat boʻsh. Klaviaturada ☰ → “Shu ilovada game”")
+                return@setOnClickListener
+            }
+            dialog().setTitle("Game roʻyxatini tozalash?")
+                .setMessage("Qoʻlda yoqilgan va oʻchirilgan ilovalar unutiladi, oʻyinlar yana avtomatik aniqlanadi.")
+                .setPositiveButton("Tozalash") { _, _ ->
+                    prefs.gameApps = emptySet()
+                    prefs.noGameApps = emptySet()
+                    subtitleOf(gameRow)?.text = gameListText()
+                    toast("Tozalandi")
+                }
+                .setNegativeButton("Bekor", null)
+                .show()
+        }
 
         // TILLAR
         val langs = section(col, "TILLAR", "Til almashtirish: boʻsh joy tugmasini bosib turing yoki yuqoridagi 🌐 belgisini bosing.")
-        val palette = listOf(cBlue, cTeal, cRed, cIndigo, cOrange, cGray)
+        val palette = listOf(cBlue, cTeal, cRed, cIndigo, cOrange, cGray, cGreen, cPurple, cPink)
         var first = true
         for (l in Lang.values()) {
-            val label = l.title
             if (!first) separator(langs)
             first = false
             val check = TextView(this).apply {
@@ -185,11 +273,11 @@ class SettingsActivity : Activity() {
             }
             check.visibility = if (l in prefs.languages) View.VISIBLE else View.INVISIBLE
             val row = row(langs, tile(palette[l.ordinal % palette.size]) { c, x, y, s, p ->
-                p.textSize = s * 0.62f
-                p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                p.textSize = s * (if (l.short.length > 2) 0.5f else 0.62f)
                 p.style = Paint.Style.FILL
                 c.drawText(l.short, x, y - (p.descent() + p.ascent()) / 2f, p)
-            }, label, null, check)
+            }, l.title, null, check)
+            searchIndex[row] = l.title + " " + l.short + " til"
             row.setOnClickListener {
                 val list = prefs.languages.toMutableList()
                 if (l in list) {
@@ -204,19 +292,38 @@ class SettingsActivity : Activity() {
             }
         }
 
+        // OVOZ VA TARJIMON
+        val vt = section(col, "OVOZ VA TARJIMON",
+            "Ovozli yozish Google nutqni aniqlash xizmati orqali ishlaydi. Tarjimon klaviaturadagi 文A tugmasi bilan ochiladi.")
+        val voiceRow = row(vt, gi(R.drawable.gi_voice), "Ovozli yozish tili", voiceLangText(), chevron())
+        voiceRow.setOnClickListener { pickVoiceLang(subtitleOf(voiceRow)) }
+        separator(vt)
+        val micRow = row(vt, gi(R.drawable.gi_mic), "Mikrofon ruxsati", micText(), chevron())
+        micSub = subtitleOf(micRow)
+        micRow.setOnClickListener { askMicPermission(fromKeyboard = false) }
+        separator(vt)
+        val fromRow = row(vt, gi(R.drawable.gi_translate), "Tarjima: qaysi tildan", Translator.nameOf(prefs.translateFrom), chevron())
+        fromRow.setOnClickListener { pickTranslateLang(true, subtitleOf(fromRow)) }
+        separator(vt)
+        val toRow = row(vt, gi(R.drawable.gi_language), "Tarjima: qaysi tilga", Translator.nameOf(prefs.translateTo), chevron())
+        toRow.setOnClickListener { pickTranslateLang(false, subtitleOf(toRow)) }
+
         // KO'RINISH
-        val look = section(col, "KOʻRINISH", null)
-        segmentRow(look, icon3d(R.drawable.ic3d_palette, cIndigo), "Mavzu",
-            listOf("Avto", "Yorugʻ", "Qorongʻi"), prefs.theme) { prefs.theme = it }
+        val look = section(col, "KOʻRINISH", "Mavzu ilova va klaviaturaga birga qoʻllanadi.")
+        segmentRow(look, gi(R.drawable.gi_palette), "Mavzu",
+            listOf("Avto", "Yorugʻ", "Qorongʻi"), prefs.theme) {
+            prefs.theme = it
+            if (isDarkTheme() != dark) window.decorView.postDelayed({ if (!isFinishing) recreate() }, 220L)
+        }
         separator(look)
-        switchRow(look, icon3d(R.drawable.ic3d_drop, cTeal), "Suyuq effektlar",
+        switchRow(look, gi(R.drawable.gi_liquid), "Suyuq effektlar",
             "Jele animatsiya, suv toʻlqini, yorugʻlik", prefs.liquidEffects) { prefs.liquidEffects = it }
         separator(look)
-        switchRow(look, icon3d(R.drawable.ic3d_letters, cOrange), "Tugma baloni", "Bosilgan harf kattalashib koʻrinadi", prefs.keyPopup) { prefs.keyPopup = it }
+        switchRow(look, gi(R.drawable.gi_popup), "Tugma baloni", "Bosilgan harf kattalashib koʻrinadi", prefs.keyPopup) { prefs.keyPopup = it }
         separator(look)
-        switchRow(look, icon3d(R.drawable.ic3d_numbers, cGray), "Raqamlar qatori", null, prefs.numberRow) { prefs.numberRow = it }
+        switchRow(look, gi(R.drawable.gi_numbers), "Raqamlar qatori", null, prefs.numberRow) { prefs.numberRow = it }
         separator(look)
-        emojiSegPaint = segmentRow(look, icon3d(R.drawable.ic3d_smile, cYellow), "Emoji uslubi",
+        emojiSegPaint = segmentRow(look, gi(R.drawable.gi_emoji), "Emoji uslubi",
             listOf("3D Noto", "Tizim", "Shaxsiy"), prefs.emojiStyle, canSelect = { i ->
                 if (i == 2 && !CustomFont.exists(this)) {
                     toast("Avval shrift faylini yuklang")
@@ -225,21 +332,21 @@ class SettingsActivity : Activity() {
                 } else true
             }) { prefs.emojiStyle = it }
         separator(look)
-        switchRow(look, icon3d(R.drawable.ic3d_sparkles, cBlue), "Orqa fonni xiralashtirish",
+        switchRow(look, gi(R.drawable.gi_blur), "Orqa fonni xiralashtirish",
             "Tajriba: Android 12+ va telefon qoʻllasa", prefs.blur) { prefs.blur = it }
 
         // FON RASMI
         val bgSec = section(col, "FON RASMI",
             "Galereyadan istalgan rasmni klaviatura foniga qoʻying. “Parda” harflar yaxshi koʻrinishi uchun rasmni qoraytiradi (oq mavzuda — oqartiradi).")
-        val bgRow = row(bgSec, icon3d(R.drawable.ic3d_palette, cPurple), "Rasm tanlash", bgStatusText(), chevron())
+        val bgRow = row(bgSec, gi(R.drawable.gi_wallpaper), "Rasm tanlash", bgStatusText(), chevron())
         bgSub = subtitleOf(bgRow)
         bgRow.setOnClickListener { pickBackground() }
         separator(bgSec)
-        sliderRow(bgSec, icon3d(R.drawable.ic3d_moon, cIndigo), "Parda", 0, 80, prefs.bgDim, "%") { prefs.bgDim = it }
+        sliderRow(bgSec, gi(R.drawable.gi_dim), "Parda", 0, 80, prefs.bgDim, "%") { prefs.bgDim = it }
         separator(bgSec)
-        switchRow(bgSec, icon3d(R.drawable.ic3d_drop, cTeal), "Rasmni xiralashtirish", null, prefs.bgBlur) { prefs.bgBlur = it }
+        switchRow(bgSec, gi(R.drawable.gi_liquid), "Rasmni xiralashtirish", null, prefs.bgBlur) { prefs.bgBlur = it }
         separator(bgSec)
-        actionRow(bgSec, tile(cRed) { c, x, y, s, p -> Icons.trash(c, x, y, s, p) }, "Fon rasmini olib tashlash", red) {
+        actionRow(bgSec, gi(R.drawable.gi_delete), "Fon rasmini olib tashlash", red) {
             if (!KeyboardBackground.exists(this)) {
                 toast("Fon rasmi qoʻyilmagan")
                 return@actionRow
@@ -254,12 +361,12 @@ class SettingsActivity : Activity() {
         val fontSec = section(col, "SHAXSIY SHRIFT",
             "Telefoningizdagi .ttf yoki .otf emoji shriftini tanlang — u klaviaturaning emoji panelida ishlatiladi. " +
                 "Boshqa ilovalarning matn maydonida emoji oʻsha ilovaning shriftida koʻrinadi.")
-        val fontRow = row(fontSec, icon3d(R.drawable.ic3d_memo, cIndigo), "TTF fayl yuklash",
+        val fontRow = row(fontSec, gi(R.drawable.gi_font), "TTF fayl yuklash",
             fontStatusText(), chevron())
         fontSub = subtitleOf(fontRow)
         fontRow.setOnClickListener { pickFont() }
         separator(fontSec)
-        actionRow(fontSec, tile(cRed) { c, x, y, s, p -> Icons.trash(c, x, y, s, p) }, "Shriftni oʻchirish", red) {
+        actionRow(fontSec, gi(R.drawable.gi_delete), "Shriftni oʻchirish", red) {
             if (!CustomFont.exists(this)) {
                 toast("Shrift yuklanmagan")
                 return@actionRow
@@ -274,46 +381,52 @@ class SettingsActivity : Activity() {
 
         // O'LCHAM
         val size = section(col, "OʻLCHAM VA JOYLASHUV", "Klaviatura telefonning pastki tugmalariga tegib qolsa, “Pastdan masofa”ni oshiring.")
-        sliderRow(size, icon3d(R.drawable.ic3d_ruler, cGreen), "Balandlik",
+        sliderRow(size, gi(R.drawable.gi_height), "Balandlik",
             80, 140, prefs.heightPercent, "%") { prefs.heightPercent = it }
         separator(size)
-        sliderRow(size, icon3d(R.drawable.ic3d_keyboard, cGreen), "Pastdan masofa",
+        sliderRow(size, gi(R.drawable.gi_offset), "Pastdan masofa",
             0, 48, prefs.bottomOffset, " dp") { prefs.bottomOffset = it }
 
         // YOZISH
-        val typing = section(col, "YOZISH", null)
-        switchRow(typing, icon3d(R.drawable.ic3d_letters, cPurple), "Avtomatik bosh harf", null, prefs.autoCap) { prefs.autoCap = it }
+        val typing = section(col, "YOZISH", "Nuqtani bosib turing — .com .uz .ru mail.ru @gmail.com kabi domenlar chiqadi.")
+        switchRow(typing, gi(R.drawable.gi_autocap), "Avtomatik bosh harf", null, prefs.autoCap) { prefs.autoCap = it }
         separator(typing)
-        switchRow(typing, tile(cPurple) { c, x, y, s, p ->
-            p.textSize = s; p.style = Paint.Style.FILL
-            c.drawText(".", x, y - (p.descent() + p.ascent()) / 2f - s * 0.12f, p)
-        }, "Ikki boʻshliq = nuqta", null, prefs.doubleSpacePeriod) { prefs.doubleSpacePeriod = it }
+        switchRow(typing, gi(R.drawable.gi_space), "Ikki boʻshliq = nuqta", null, prefs.doubleSpacePeriod) { prefs.doubleSpacePeriod = it }
         separator(typing)
-        switchRow(typing, icon3d(R.drawable.ic3d_bulb, cPurple), "Soʻz takliflari", null, prefs.suggestions) { prefs.suggestions = it }
+        switchRow(typing, gi(R.drawable.gi_bulb), "Soʻz takliflari", null, prefs.suggestions) { prefs.suggestions = it }
         separator(typing)
-        switchRow(typing, icon3d(R.drawable.ic3d_brain, cYellow), "Soʻzlarni oʻrganish",
+        switchRow(typing, gi(R.drawable.gi_brain), "Soʻzlarni oʻrganish",
             "Siz yozgan soʻzlar takliflarga qoʻshiladi", prefs.learnWords) { prefs.learnWords = it }
         separator(typing)
-        segmentRow(typing, tile(cPurple) { c, x, y, s, p ->
-            p.textSize = s * 0.9f; p.style = Paint.Style.FILL
-            c.drawText("ʻ", x, y - (p.descent() + p.ascent()) / 2f + s * 0.1f, p)
-        }, "Tutuq belgisi", listOf("oʻ gʻ", "o' g'"), prefs.apostropheStyle) { prefs.apostropheStyle = it }
+        segmentRow(typing, gi(R.drawable.gi_quote), "Tutuq belgisi", listOf("oʻ gʻ", "o' g'"), prefs.apostropheStyle) {
+            prefs.apostropheStyle = it
+        }
+
+        // BUFER
+        val clip = section(col, "BUFER", "Yozuvni bosib turing — qadash, tahrirlash yoki oʻchirish. Uzun matnda istalgan joyni bosib tahrirlang.")
+        switchRow(clip, gi(R.drawable.gi_clipstrip), "Oxirgi nusxa taklif qatorida",
+            "Nusxa olingan matn bir bosishda joylanadi", prefs.clipStrip) { prefs.clipStrip = it }
+        separator(clip)
+        actionRow(clip, gi(R.drawable.gi_clipboard), "Bufer tarixini tozalash", red) {
+            prefs.clips = emptyList()
+            toast("Tozalandi (qadalganlar qoldi)")
+        }
 
         // SEZGI
         val feel = section(col, "TOVUSH VA TEBRANISH", null)
-        switchRow(feel, icon3d(R.drawable.ic3d_vibrate, cRed), "Tebranish", null, prefs.vibrate) { prefs.vibrate = it }
+        switchRow(feel, gi(R.drawable.gi_vibrate), "Tebranish", null, prefs.vibrate) { prefs.vibrate = it }
         separator(feel)
-        segmentRow(feel, icon3d(R.drawable.ic3d_vibrate, cRed), "Tebranish kuchi",
+        segmentRow(feel, gi(R.drawable.gi_strength), "Tebranish kuchi",
             listOf("Yengil", "Oʻrta", "Kuchli"), prefs.vibrateStrength) { prefs.vibrateStrength = it }
         separator(feel)
-        switchRow(feel, icon3d(R.drawable.ic3d_sound, cPink), "Tugma ovozi", null, prefs.sound) { prefs.sound = it }
+        switchRow(feel, gi(R.drawable.gi_sound), "Tugma ovozi", null, prefs.sound) { prefs.sound = it }
         separator(feel)
-        sliderRow(feel, icon3d(R.drawable.ic3d_sound, cPink), "Ovoz balandligi",
+        sliderRow(feel, gi(R.drawable.gi_tune), "Ovoz balandligi",
             10, 100, prefs.soundVolume, "%") { prefs.soundVolume = it }
 
         // SINOV
         val test = section(col, "SINAB KOʻRING", null)
-        test.addView(EditText(this).apply {
+        val testEdit = EditText(this).apply {
             hint = "Shu yerga yozib koʻring…"
             setTextColor(textColor)
             setHintTextColor(subColor)
@@ -322,59 +435,133 @@ class SettingsActivity : Activity() {
             minLines = 3
             gravity = Gravity.TOP
             background = null
-            setPadding(dp(4f), dp(12f), dp(4f), dp(12f))
-        })
+            setPadding(dp(16f), dp(12f), dp(16f), dp(12f))
+        }
+        test.addView(testEdit)
+        searchIndex[testEdit] = "sinab koʻring yozib test"
 
         // MA'LUMOTLAR
         val data = section(col, "MAʼLUMOTLAR", null)
-        actionRow(data, tile(cRed) { c, x, y, s, p -> Icons.trash(c, x, y, s, p) }, "Oʻrganilgan soʻzlarni tozalash", red) {
+        actionRow(data, gi(R.drawable.gi_delete), "Oʻrganilgan soʻzlarni tozalash", red) {
             prefs.sp.edit().putLong("learn_reset", System.currentTimeMillis()).apply()
             SuggestionEngine(this).clearLearned()
             toast("Tozalandi")
         }
         separator(data)
-        actionRow(data, icon3d(R.drawable.ic3d_clipboard, cRed), "Bufer tarixini tozalash", red) {
-            prefs.clips = emptyList()
-            toast("Tozalandi")
-        }
-        separator(data)
-        actionRow(data, tile(cRed) { c, x, y, s, p -> Icons.clock(c, x, y, s, p) }, "Soʻnggi emojilarni tozalash", red) {
+        actionRow(data, gi(R.drawable.gi_history), "Soʻnggi emojilarni tozalash", red) {
             prefs.recentEmoji = emptyList()
             toast("Tozalandi")
         }
 
         // INFO
-        val info = section(col, "INFO", "3D emoji va ikonkalar: Google Noto 3D Emoji (SIL OFL 1.1)")
-        row(info, icon3d(R.drawable.ic3d_keyboard, cBlue), "MROS Keyboard",
+        val info = section(col, "INFO",
+            "3D emoji: Google Noto 3D Emoji (SIL OFL 1.1) · Ikonkalar: Material Symbols (Apache 2.0)")
+        row(info, gi(R.drawable.gi_verified), "MROS Keyboard",
             "Versiya: ${Updater.currentVersionName(this)}", null)
         separator(info)
-        row(info, tile(cBlue) { c, x, y, s, p -> Icons.plane(c, x - s * 0.04f, y, s, p) }, "Telegram kanal",
+        row(info, gi(R.drawable.gi_send), "Telegram kanal",
             "t.me/mrosapp", chevron()).setOnClickListener { openTelegram("mrosapp") }
         separator(info)
-        row(info, tile(cBlue) { c, x, y, s, p -> Icons.plane(c, x - s * 0.04f, y, s, p) }, "Creator: mvhammadiso",
+        row(info, gi(R.drawable.gi_person), "Creator: mvhammadiso",
             "t.me/mvhammadiso", chevron()).setOnClickListener { openTelegram("mvhammadiso") }
 
-        setContentView(scroll)
+        setContentView(root)
+        applySystemBars()
+    }
+
+    private fun isDarkTheme(): Boolean = when (prefs.theme) {
+        1 -> false
+        2 -> true
+        else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applySystemBars() {
         window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (dark) Color.BLACK else 0xFFEEF2FB.toInt()))
+        if (Build.VERSION.SDK_INT >= 30) {
+            val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else mask, mask)
+        } else {
+            var f = window.decorView.systemUiVisibility
+            f = if (dark) f and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv() and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+            else f or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.decorView.systemUiVisibility = f
+        }
+    }
+
+    // ======================= qidiruv =======================
+
+    private fun norm(s: String): String = s.lowercase().filter { it.isLetterOrDigit() || it == ' ' }
+
+    private fun applyFilter(raw: String) {
+        val q = norm(raw).trim()
+        val searching = q.isNotEmpty()
+        statusCard?.visibility = if (searching) View.GONE else View.VISIBLE
+        var any = false
+        for (sec in sections) {
+            val secHit = searching && norm(sec.title).contains(q)
+            var n = 0
+            for (i in 0 until sec.card.childCount) {
+                val v = sec.card.getChildAt(i)
+                val text = searchIndex[v]
+                if (text == null) {
+                    // ajratuvchi chiziqlar — qidiruvda yashiriladi
+                    v.visibility = if (searching && !secHit) View.GONE else View.VISIBLE
+                    continue
+                }
+                val show = !searching || secHit || norm(text).contains(q)
+                v.visibility = if (show) View.VISIBLE else View.GONE
+                if (show) n++
+            }
+            sec.wrap.visibility = if (n > 0) View.VISIBLE else View.GONE
+            sec.footer?.visibility = if (searching) View.GONE else View.VISIBLE
+            if (n > 0) any = true
+        }
+        emptyView?.visibility = if (searching && !any) View.VISIBLE else View.GONE
+    }
+
+    @Deprecated("Activity API")
+    override fun onBackPressed() {
+        val m = morph
+        if (m != null && m.isOpen) {
+            m.close()
+            return
+        }
+        @Suppress("DEPRECATION")
+        super.onBackPressed()
     }
 
     private fun buildStatusCard(col: LinearLayout) {
         val card = LinearLayout(this)
         card.orientation = LinearLayout.VERTICAL
         card.setPadding(dp(18f), dp(18f), dp(18f), dp(18f))
-        card.background = GradientDrawable(
+        val r = dp(24f).toFloat()
+        val grad = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            if (dark) intArrayOf(0xFF1E3A5F.toInt(), 0xFF2A1E5C.toInt()) else intArrayOf(0xFF5AC8FA.toInt(), 0xFF5E5CE6.toInt())
-        ).apply { cornerRadius = dp(20f).toFloat() }
-        card.elevation = dp(6f).toFloat()
+            if (dark) intArrayOf(0xFF1D3B8F.toInt(), 0xFF4A1D8F.toInt()) else intArrayOf(0xFF4FACFE.toInt(), 0xFF7B61FF.toInt())
+        ).apply { cornerRadius = r }
+        // shisha yaltirashi: tepada oq nur, qirrada nozik oq chiziq
+        val gloss = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0x47FFFFFF, 0x0DFFFFFF, 0x00FFFFFF)).apply { cornerRadius = r }
+        val rim = GradientDrawable().apply {
+            cornerRadius = r
+            setColor(Color.TRANSPARENT)
+            setStroke(maxOf(1, dp(1f)), 0x66FFFFFF)
+        }
+        card.background = android.graphics.drawable.LayerDrawable(arrayOf(grad, gloss, rim))
+        card.elevation = dp(8f).toFloat()
+        card.outlineSpotShadowColorCompat(if (dark) 0xFF4A1D8F.toInt() else 0xFF5B7CFF.toInt())
 
         val top = LinearLayout(this)
         top.orientation = LinearLayout.HORIZONTAL
         top.gravity = Gravity.CENTER_VERTICAL
-        top.addView(Icon3D(this, R.drawable.ic3d_keyboard, 0x55FFFFFF, 52f))
+        top.addView(GlassIcon(this, R.drawable.gi_frost_keyboard, 64f))
         val texts = LinearLayout(this)
         texts.orientation = LinearLayout.VERTICAL
-        texts.setPadding(dp(12f), 0, 0, 0)
+        texts.setPadding(dp(10f), 0, 0, 0)
         statusTitle = TextView(this).apply {
             textSize = 19f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -391,7 +578,7 @@ class SettingsActivity : Activity() {
 
         val buttons = LinearLayout(this)
         buttons.orientation = LinearLayout.HORIZONTAL
-        buttons.setPadding(0, dp(16f), 0, 0)
+        buttons.setPadding(0, dp(14f), 0, 0)
         step1Btn = pillButton("1. Yoqish") {
             try {
                 startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
@@ -404,7 +591,15 @@ class SettingsActivity : Activity() {
         buttons.addView(step1Btn, LinearLayout.LayoutParams(0, dp(44f), 1f).apply { rightMargin = dp(6f) })
         buttons.addView(step2Btn, LinearLayout.LayoutParams(0, dp(44f), 1f).apply { leftMargin = dp(6f) })
         card.addView(buttons)
+        statusCard = card
         col.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun View.outlineSpotShadowColorCompat(c: Int) {
+        if (Build.VERSION.SDK_INT >= 28) {
+            outlineSpotShadowColor = c
+            outlineAmbientShadowColor = c
+        }
     }
 
     private fun pillButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
@@ -413,13 +608,13 @@ class SettingsActivity : Activity() {
         gravity = Gravity.CENTER
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setTextColor(0xFF0A3D91.toInt())
-        // 3D tugma: yuqoridan pastga yaltiroq gradient, oq qirra va soya
+        // shisha tugma: oq yaltiroq gradient, oq qirra va soya
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0xFFFFFFFF.toInt(), 0xFFE3ECFF.toInt())).apply {
+            intArrayOf(0xF2FFFFFF.toInt(), 0xD1EAF1FF.toInt())).apply {
             cornerRadius = dp(22f).toFloat()
-            setStroke(maxOf(1, dp(1f)), 0x66FFFFFF)
+            setStroke(maxOf(1, dp(1f)), 0xB3FFFFFF.toInt())
         }
-        elevation = dp(4f).toFloat()
+        elevation = dp(3f).toFloat()
         stateListAnimator = null
         setOnTouchListener { v, e ->
             when (e.actionMasked) {
@@ -456,6 +651,7 @@ class SettingsActivity : Activity() {
         step1Btn.alpha = if (enabled) 0.7f else 1f
         step2Btn.text = if (selected) "✓ Tanlangan" else "2. Tanlash"
         step2Btn.alpha = if (selected) 0.7f else 1f
+        micSub?.text = micText()
     }
 
     // ======================= qatorlar =======================
@@ -470,37 +666,57 @@ class SettingsActivity : Activity() {
         }
     }
 
-    private fun tile(color: Int, draw: (Canvas, Float, Float, Float, Paint) -> Unit) = IconTile(this, color, draw)
+    private fun tileRes(color: Int): Int = when (color) {
+        cBlue -> R.drawable.gi_tile_blue
+        cTeal -> R.drawable.gi_tile_teal
+        cRed -> R.drawable.gi_tile_red
+        cIndigo -> R.drawable.gi_tile_indigo
+        cOrange, cYellow -> R.drawable.gi_tile_orange
+        cGreen -> R.drawable.gi_tile_green
+        cPurple -> R.drawable.gi_tile_purple
+        cPink -> R.drawable.gi_tile_pink
+        else -> R.drawable.gi_tile_gray
+    }
 
-    /** 3D ikonka (Noto 3D) */
-    private fun icon3d(res: Int, tint: Int) = Icon3D(this, res, tint)
+    /** Shisha plastinka + ustiga chizilgan belgi (matn yoki vektor) */
+    private fun tile(color: Int, draw: (Canvas, Float, Float, Float, Paint) -> Unit) = GlassIcon(this, tileRes(color), 40f, draw)
+
+    /** Tayyor 3D shisha ikonka */
+    private fun gi(res: Int) = GlassIcon(this, res, 40f)
+
+    private fun dialog(): AlertDialog.Builder = AlertDialog.Builder(this,
+        if (dark) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
 
     private fun section(parent: LinearLayout, title: String, footer: String?): LinearLayout {
-        parent.addView(TextView(this).apply {
+        val wrap = LinearLayout(this)
+        wrap.orientation = LinearLayout.VERTICAL
+        wrap.addView(TextView(this).apply {
             text = title
-            textSize = 13f
+            textSize = 12.5f
+            letterSpacing = 0.04f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setTextColor(subColor)
-            setPadding(dp(16f), dp(26f), 0, dp(7f))
+            setPadding(dp(16f), dp(24f), 0, dp(8f))
         })
         val card = LinearLayout(this)
         card.orientation = LinearLayout.VERTICAL
-        card.background = GradientDrawable().apply {
-            cornerRadius = dp(18f).toFloat()
-            setColor(cardColor)
-            setStroke(maxOf(1, dp(0.5f)), if (dark) 0x22FFFFFF else 0x0F000000)
-        }
-        card.elevation = dp(3f).toFloat()
-        parent.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            leftMargin = dp(2f); rightMargin = dp(2f)
-        })
+        card.background = GlassCard(dark, dp(22f).toFloat(), density)
+        card.setPadding(0, dp(3f), 0, dp(3f))
+        wrap.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        var foot: TextView? = null
         if (footer != null) {
-            parent.addView(TextView(this).apply {
+            foot = TextView(this).apply {
                 text = footer
                 textSize = 13f
                 setTextColor(subColor)
-                setPadding(dp(16f), dp(7f), dp(16f), 0)
-            })
+                setPadding(dp(16f), dp(8f), dp(16f), 0)
+            }
+            wrap.addView(foot)
         }
+        parent.addView(wrap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val ref = SectionRef(title, wrap, card, foot)
+        sections.add(ref)
+        curSection = ref
         return card
     }
 
@@ -508,7 +724,8 @@ class SettingsActivity : Activity() {
         val v = View(this)
         v.setBackgroundColor(sepColor)
         val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxOf(1, dp(0.5f)))
-        lp.leftMargin = dp(64f)
+        lp.leftMargin = dp(66f)
+        lp.rightMargin = dp(14f)
         parent.addView(v, lp)
     }
 
@@ -517,14 +734,15 @@ class SettingsActivity : Activity() {
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
-        row.setPadding(dp(14f), dp(if (sub == null) 11f else 9f), dp(14f), dp(if (sub == null) 11f else 9f))
+        row.setPadding(dp(12f), dp(if (sub == null) 7f else 6f), dp(14f), dp(if (sub == null) 7f else 6f))
+        row.background = pressable()
         row.addView(icon)
         val texts = LinearLayout(this)
         texts.orientation = LinearLayout.VERTICAL
-        texts.setPadding(dp(14f), 0, dp(8f), 0)
+        texts.setPadding(dp(12f), 0, dp(8f), 0)
         texts.addView(TextView(this).apply {
             text = title
-            textSize = 17f
+            textSize = 16.5f
             setTextColor(textColor)
         })
         if (sub != null) texts.addView(TextView(this).apply {
@@ -535,7 +753,17 @@ class SettingsActivity : Activity() {
         row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (accessory != null) row.addView(accessory)
         parent.addView(row)
+        if (parent === curSection?.card) searchIndex[row] = title + " " + (sub ?: "")
         return row
+    }
+
+    /** Bosilganda yengil shisha tus */
+    private fun pressable(): android.graphics.drawable.Drawable {
+        val sl = android.graphics.drawable.StateListDrawable()
+        sl.addState(intArrayOf(android.R.attr.state_pressed), android.graphics.drawable.ColorDrawable(if (dark) 0x1AFFFFFF else 0x0F000000))
+        sl.addState(intArrayOf(), android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        sl.setExitFadeDuration(180)
+        return sl
     }
 
     private fun switchRow(parent: LinearLayout, icon: View, title: String, sub: String?, value: Boolean, onChange: (Boolean) -> Unit) {
@@ -562,25 +790,28 @@ class SettingsActivity : Activity() {
         row(wrap, icon, title, null, null)
         val seg = LinearLayout(this)
         seg.orientation = LinearLayout.HORIZONTAL
-        seg.setPadding(dp(2f), dp(2f), dp(2f), dp(2f))
+        seg.setPadding(dp(3f), dp(3f), dp(3f), dp(3f))
         seg.background = GradientDrawable().apply {
-            cornerRadius = dp(9f).toFloat()
-            setColor(if (dark) 0xFF2C2C2E.toInt() else 0xFFEEEEEF.toInt())
+            cornerRadius = dp(12f).toFloat()
+            setColor(if (dark) 0x1FFFFFFF else 0x14000000)
         }
         val buttons = ArrayList<TextView>()
         fun paint(sel: Int) {
             buttons.forEachIndexed { i, b ->
                 if (i == sel) {
-                    b.background = GradientDrawable().apply {
-                        cornerRadius = dp(7f).toFloat()
-                        setColor(if (dark) 0xFF636366.toInt() else Color.WHITE)
-                        setStroke(maxOf(1, dp(0.5f)), if (dark) 0x33FFFFFF else 0x14000000)
+                    // tanlangan — shisha "tabletka"
+                    b.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                        if (dark) intArrayOf(0xFF6B6B72.toInt(), 0xFF55555B.toInt()) else intArrayOf(Color.WHITE, 0xFFF7F8FB.toInt())).apply {
+                        cornerRadius = dp(9f).toFloat()
+                        setStroke(maxOf(1, dp(0.6f)), if (dark) 0x40FFFFFF else 0x14000000)
                     }
+                    b.elevation = dp(1.5f).toFloat()
                     b.setTextColor(textColor)
                     b.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 } else {
                     b.background = null
-                    b.setTextColor(textColor)
+                    b.elevation = 0f
+                    b.setTextColor(subColor)
                     b.typeface = Typeface.DEFAULT
                 }
             }
@@ -602,11 +833,12 @@ class SettingsActivity : Activity() {
         }
         paint(selected)
         wrap.addView(seg, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            leftMargin = dp(58f)
+            leftMargin = dp(64f)
             rightMargin = dp(14f)
             bottomMargin = dp(12f)
         })
         parent.addView(wrap)
+        if (parent === curSection?.card) searchIndex[wrap] = title + " " + options.joinToString(" ")
         return { sel -> paint(sel) }
     }
 
@@ -614,7 +846,7 @@ class SettingsActivity : Activity() {
         val wrap = LinearLayout(this)
         wrap.orientation = LinearLayout.VERTICAL
         val valueText = TextView(this).apply {
-            textSize = 17f
+            textSize = 16f
             setTextColor(subColor)
         }
         fun setValue(v: Int) {
@@ -626,6 +858,7 @@ class SettingsActivity : Activity() {
         sb.max = max - min
         sb.progress = (value - min).coerceIn(0, max - min)
         sb.progressTintList = ColorStateList.valueOf(accent)
+        sb.progressBackgroundTintList = ColorStateList.valueOf(if (dark) 0x40FFFFFF else 0x26000000)
         sb.thumbTintList = ColorStateList.valueOf(Color.WHITE)
         sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -638,11 +871,12 @@ class SettingsActivity : Activity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
         wrap.addView(sb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            leftMargin = dp(46f)
+            leftMargin = dp(50f)
             rightMargin = dp(6f)
             bottomMargin = dp(12f)
         })
         parent.addView(wrap)
+        if (parent === curSection?.card) searchIndex[wrap] = title
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
@@ -655,6 +889,50 @@ class SettingsActivity : Activity() {
 
     private fun subtitleOf(row: LinearLayout): TextView? =
         (row.getChildAt(1) as? LinearLayout)?.getChildAt(1) as? TextView
+
+    // ======================= ovoz, tarjimon, game =======================
+
+    private var micSub: TextView? = null
+    private var micFromKeyboard = false
+
+    private fun micText(): String =
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            "Berilgan ✓" else "Berilmagan — bosing"
+
+    private fun voiceLangText(): String =
+        if (prefs.voiceLang == "auto" || prefs.voiceLang.isBlank()) "Avto — klaviatura tiliga qarab" else VoiceInput.nameOf(prefs.voiceLang)
+
+    private fun pickVoiceLang(sub: TextView?) {
+        val opts = listOf("auto" to "Avto (klaviatura tiliga qarab)") + VoiceInput.choices
+        val cur = opts.indexOfFirst { it.first == prefs.voiceLang }.coerceAtLeast(0)
+        dialog().setTitle("Ovozli yozish tili")
+            .setSingleChoiceItems(opts.map { it.second }.toTypedArray(), cur) { d, i ->
+                prefs.voiceLang = opts[i].first
+                sub?.text = voiceLangText()
+                d.dismiss()
+            }
+            .setNegativeButton("Bekor", null)
+            .show()
+    }
+
+    private fun pickTranslateLang(from: Boolean, sub: TextView?) {
+        val codes = (if (from) listOf(Translator.AUTO) else emptyList()) + Translator.languages.map { it.code }
+        val cur = codes.indexOf(if (from) prefs.translateFrom else prefs.translateTo).coerceAtLeast(0)
+        dialog().setTitle(if (from) "Qaysi tildan" else "Qaysi tilga")
+            .setSingleChoiceItems(codes.map { Translator.nameOf(it) }.toTypedArray(), cur) { d, i ->
+                if (from) prefs.translateFrom = codes[i] else prefs.translateTo = codes[i]
+                sub?.text = Translator.nameOf(codes[i])
+                d.dismiss()
+            }
+            .setNegativeButton("Bekor", null)
+            .show()
+    }
+
+    private fun gameListText(): String {
+        val on = prefs.gameApps.size
+        val off = prefs.noGameApps.size
+        return if (on == 0 && off == 0) "Oʻyinlar avtomatik aniqlanadi" else "Qoʻlda: $on ta yoqilgan, $off ta oʻchirilgan · tozalash"
+    }
 
     /** Telegram ilovasini to'g'ridan-to'g'ri ochadi; Telegram o'rnatilmagan bo'lsa — brauzerda. */
     private fun openTelegram(username: String) {
@@ -676,10 +954,11 @@ class SettingsActivity : Activity() {
         }
     }
 
-    private fun askMicPermission() {
+    private fun askMicPermission(fromKeyboard: Boolean) {
+        micFromKeyboard = fromKeyboard
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             toast("Mikrofonga ruxsat bor ✓ Klaviaturadagi 🎤 ni bosing")
-            finishSoon()
+            if (fromKeyboard) finishSoon()
             return
         }
         try {
@@ -696,9 +975,10 @@ class SettingsActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQ_MIC) return
+        micSub?.text = micText()
         if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             toast("Ruxsat berildi ✓ Endi klaviaturadagi 🎤 ni bosing")
-            finishSoon()
+            if (micFromKeyboard) finishSoon()
         } else {
             toast("Ruxsatsiz ovozli yozish ishlamaydi. Sozlamalar → Ilovalar → MROS → Ruxsatlar")
         }
@@ -842,7 +1122,7 @@ class SettingsActivity : Activity() {
     private fun showUpdateDialog(r: Updater.Release) {
         val size = if (r.size > 0) "\n\nHajmi: %.1f MB".format(r.size / (1024.0 * 1024.0)) else ""
         val notes = r.notes.ifBlank { "Yangi versiyani oʻrnatasizmi?" }
-        AlertDialog.Builder(this)
+        dialog()
             .setTitle("Yangi versiya: ${r.tag}")
             .setMessage(notes + size)
             .setPositiveButton("Yangilash") { _, _ -> startInstall(r) }
@@ -941,11 +1221,20 @@ class SettingsActivity : Activity() {
             "Yuqoridagi 📋 — nusxa olingan matnlar. Bosib turing — oʻchirish.")
         guideTip(box, cIndigo, { c, x, y, s, p -> Icons.font(c, x, y, s, p) }, "Shaxsiy shrift",
             "Sozlamalar → Shaxsiy shrift → “TTF fayl yuklash”.")
+        guideTip(box, cTeal, { c, x, y, s, p -> Icons.floating(c, x, y, s, p) }, "Suzuvchi klaviatura",
+            "☰ menyu → “Suzuvchi klaviatura”. Pastki tutqichdan suring, oʻng burchakdan choʻzing, ⤓ — joyiga.")
+        guideTip(box, cPurple, { c, x, y, s, p -> Icons.gamepad(c, x, y, s * 1.1f, p) }, "Game rejimi",
+            "Oʻyinlarda oʻzi yoqiladi. Yuqoridagi 🎮 bosilsa — shu ilovada oʻchadi.")
+        guideTip(box, cBlue, { c, x, y, s, p ->
+            p.textSize = s * 0.42f; p.style = Paint.Style.FILL
+            p.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            c.drawText(".com", x, y - (p.descent() + p.ascent()) / 2f, p)
+        }, "Domenlar", "Nuqtani bosib turing: .com .uz .ru mail.ru @gmail.com")
         guideTip(box, cGreen, { c, x, y, s, p -> Icons.sync(c, x, y, s, p) }, "Yangilanishlar",
             "Yangi versiya chiqsa bildirishnoma keladi — bir bosishda oʻrnatiladi.")
         val sv = ScrollView(this)
         sv.addView(box)
-        AlertDialog.Builder(this)
+        dialog()
             .setView(sv)
             .setPositiveButton("Tushunarli", null)
             .show()
@@ -965,7 +1254,7 @@ class SettingsActivity : Activity() {
         r.orientation = LinearLayout.HORIZONTAL
         r.gravity = Gravity.CENTER_VERTICAL
         r.setPadding(0, dp(6f), 0, dp(6f))
-        r.addView(IconTile(this, color, draw))
+        r.addView(GlassIcon(this, tileRes(color), 38f, draw))
         val t = LinearLayout(this)
         t.orientation = LinearLayout.VERTICAL
         t.setPadding(dp(12f), 0, 0, 0)
@@ -991,11 +1280,11 @@ class SettingsActivity : Activity() {
         private const val REQ_MIC = 74
         /** Klaviaturadan: mikrofon ruxsatini so'rash */
         const val OPEN_MIC = "mic"
-        private const val WHATS_NEW = "• ?123 → “123”: telefon teruvchisi kabi katta raqamlar, pastida boʻsh joy\n" +
-            "• ☰ menyu: mavzu (Tizim/Oq/Qora), ovoz, tebranish va boshqa sozlamalar — klaviaturaning oʻzida\n" +
-            "• Emoji tugmasini bosib turing — sozlamalar menyusi\n" +
-            "• Google Noto 3D emoji; uslub: 3D Noto / Tizim / Shaxsiy\n" +
-            "• Tezroq yozish: takliflar yozish toʻxtaganda hisoblanadi, aniqroq tebranish\n" +
-            "• Ilova dizayni: 3D ikonkalar va tugmalar"
+        private const val WHATS_NEW = "• Ovozli yozish: oʻzbekcha nutq oʻzbekcha yoziladi, tilni yozish paytida almashtiring\n" +
+            "• Nuqtani bosib turing — .com .uz .ru mail.ru @gmail.com\n" +
+            "• Suzuvchi klaviatura: istalgan joyga surish, kattalashtirish/kichiklashtirish\n" +
+            "• Game rejimi: oʻyinlarda avtomatik, tez va ixcham\n" +
+            "• Bufer: uzun matnning istalgan joyini tahrirlash\n" +
+            "• Yangi dizayn: 3D shisha ikonkalar, yorugʻ/qorongʻi, qidiruv"
     }
 }
