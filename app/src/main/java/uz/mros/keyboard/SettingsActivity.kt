@@ -103,6 +103,7 @@ class SettingsActivity : Activity() {
         i.removeExtra(Notifier.EXTRA_OPEN)
         when (what) {
             Notifier.OPEN_UPDATE -> checkUpdates(true)
+            OPEN_MIC -> askMicPermission()
             Notifier.OPEN_GUIDE -> {
                 prefs.lastSeenVersion = Updater.currentVersion(this)
                 showGuide(true)
@@ -675,6 +676,34 @@ class SettingsActivity : Activity() {
         }
     }
 
+    private fun askMicPermission() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            toast("Mikrofonga ruxsat bor ✓ Klaviaturadagi 🎤 ni bosing")
+            finishSoon()
+            return
+        }
+        try {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Ruxsat berilgach — foydalanuvchi yozayotgan ilovasiga qaytadi */
+    private fun finishSoon() {
+        window.decorView.postDelayed({ if (!isFinishing) moveTaskToBack(true) }, 600L)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_MIC) return
+        if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            toast("Ruxsat berildi ✓ Endi klaviaturadagi 🎤 ni bosing")
+            finishSoon()
+        } else {
+            toast("Ruxsatsiz ovozli yozish ishlamaydi. Sozlamalar → Ilovalar → MROS → Ruxsatlar")
+        }
+    }
+
     private fun askNotificationPermission() {
         if (Build.VERSION.SDK_INT >= 33 && !Notifier.canPost(this)) {
             try {
@@ -959,6 +988,9 @@ class SettingsActivity : Activity() {
         private const val REQ_FONT = 71
         private const val REQ_NOTIF = 72
         private const val REQ_BG = 73
+        private const val REQ_MIC = 74
+        /** Klaviaturadan: mikrofon ruxsatini so'rash */
+        const val OPEN_MIC = "mic"
         private const val WHATS_NEW = "• ?123 → “123”: telefon teruvchisi kabi katta raqamlar, pastida boʻsh joy\n" +
             "• ☰ menyu: mavzu (Tizim/Oq/Qora), ovoz, tebranish va boshqa sozlamalar — klaviaturaning oʻzida\n" +
             "• Emoji tugmasini bosib turing — sozlamalar menyusi\n" +

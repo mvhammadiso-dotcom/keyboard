@@ -154,18 +154,25 @@ object Updater {
             } catch (_: Exception) {
             }
         }
-        if (p.updateNotify && r.version != p.notifiedVersion) {
+        // yangi versiya — darhol; e'tiborsiz qolsa — har kuni bir marta eslatamiz (3 martagacha)
+        val now = System.currentTimeMillis()
+        val remind = r.version == p.notifiedVersion && now - p.notifiedAt > 24L * 60 * 60 * 1000 &&
+            p.sp.getInt("remind_count", 0) < 3
+        if (p.updateNotify && (r.version != p.notifiedVersion || remind)) {
             Notifier.newVersion(ctx, r)
+            if (r.version != p.notifiedVersion) p.sp.edit().putInt("remind_count", 0).apply()
+            else p.sp.edit().putInt("remind_count", p.sp.getInt("remind_count", 0) + 1).apply()
             p.notifiedVersion = r.version
+            p.notifiedAt = now
         }
     }
 
-    /** Klaviatura ochilganda: oxirgi tekshiruvdan 6 soat o'tgan bo'lsa — fonda tekshiradi. */
+    /** Klaviatura ochilganda: oxirgi tekshiruvdan 30 daqiqa o'tgan bo'lsa — fonda tekshiradi. */
     fun maybeCheckInBackground(ctx: Context) {
         val p = Prefs(ctx)
         if (repo.isBlank() || busy) return
         if (!p.autoUpdate && !p.updateNotify) return
-        if (System.currentTimeMillis() - p.lastUpdateCheck < 6L * 60 * 60 * 1000) return
+        if (System.currentTimeMillis() - p.lastUpdateCheck < 30L * 60 * 1000) return
         p.lastUpdateCheck = System.currentTimeMillis()
         val app = ctx.applicationContext
         Thread {
@@ -314,6 +321,8 @@ class UpdateJobService : JobService() {
 
     companion object {
         private const val JOB_ID = 4201
+        /** Har soatda tekshiriladi — yangi versiya chiqqach ko'pi bilan ~1 soatda hamma telefonga xabar boradi */
+        private const val PERIOD_MS = 60L * 60 * 1000
 
         fun ensureScheduled(ctx: Context) {
             try {
@@ -323,10 +332,12 @@ class UpdateJobService : JobService() {
                     js.cancel(JOB_ID)
                     return
                 }
-                if (js.getPendingJob(JOB_ID) != null) return
+                // eski versiyalar 6 soatlik ish qo'ygan — yangi oraliq bilan qayta qo'yamiz
+                val pending = js.getPendingJob(JOB_ID)
+                if (pending != null && pending.intervalMillis == PERIOD_MS) return
                 val job = JobInfo.Builder(JOB_ID, ComponentName(ctx, UpdateJobService::class.java))
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                    .setPeriodic(6L * 60 * 60 * 1000)
+                    .setPeriodic(PERIOD_MS)
                     .setPersisted(true)
                     .build()
                 js.schedule(job)

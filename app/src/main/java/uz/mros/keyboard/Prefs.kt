@@ -185,6 +185,26 @@ class Prefs(context: Context) {
         get() = s("clips", "").split(SEP).filter { it.isNotEmpty() }
         set(v) = setS("clips", v.joinToString(SEP))
 
+    /** Qadalgan (o'chmaydigan) bufer yozuvlari */
+    var pinnedClips: List<String>
+        get() = s("pinned_clips", "").split(SEP).filter { it.isNotEmpty() }
+        set(v) = setS("pinned_clips", v.joinToString(SEP))
+
+    /** Oxirgi nusxa olingan vaqt (taklif qatorida ko'rsatish uchun) */
+    var clipTime: Long
+        get() = l("clip_time", 0L)
+        set(v) = setL("clip_time", v)
+
+    /** Taklif qatoridagi bufer yopilgan (✕) yoki joylangan vaqt */
+    var clipDismissed: Long
+        get() = l("clip_dismissed", 0L)
+        set(v) = setL("clip_dismissed", v)
+
+    /** Yangilanish haqida oxirgi marta eslatilgan vaqt */
+    var notifiedAt: Long
+        get() = l("notified_at", 0L)
+        set(v) = setL("notified_at", v)
+
     fun toneFor(base: String): Int = sp.getInt("tone_$base", 0)
     fun setTone(base: String, tone: Int) = sp.edit().putInt("tone_$base", tone).apply()
 

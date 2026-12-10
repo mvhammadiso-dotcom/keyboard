@@ -3,6 +3,9 @@ package uz.mros.keyboard
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Process
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -23,9 +26,38 @@ class Feedback(context: Context, private val prefs: Prefs) {
 
     private val audio: AudioManager? = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
+    /**
+     * Tebranish va ovoz tizim xizmatlariga (binder) murojaat qiladi — asosiy oqimda har bosishda
+     * 1–3 ms yo'qotilardi. Endi alohida oqimda: tugma bosilishi va chizilishi kutib qolmaydi.
+     */
+    private val worker: Handler by lazy {
+        val t = HandlerThread("mros-feedback", Process.THREAD_PRIORITY_URGENT_DISPLAY)
+        t.start()
+        Handler(t.looper)
+    }
+
+    // sozlamalar har bosishda SharedPreferences'dan o'qilmasin
+    private var vib = prefs.vibrate
+    private var snd = prefs.sound
+    private var stamp = 0L
+
+    /** Sozlama o'zgargach chaqiring */
+    fun reload() {
+        vib = prefs.vibrate
+        snd = prefs.sound
+    }
+
     fun key(type: KeyType) {
-        if (prefs.vibrate) vibrate()
-        if (prefs.sound) sound(type)
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - stamp > 2000L) {
+            stamp = now
+            reload()
+        }
+        if (!vib && !snd) return
+        worker.post {
+            if (vib) vibrate()
+            if (snd) sound(type)
+        }
     }
 
     private fun vibrate() {

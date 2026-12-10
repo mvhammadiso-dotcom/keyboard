@@ -64,7 +64,7 @@ class MrosKeyboardService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        root?.onSelectionUpdate()
+        root?.onSelectionUpdate(newSelStart, newSelEnd)
     }
 
     /** Landshaftda ham to'liq ekranli tahrir oynasi ochilmasin. */
@@ -141,7 +141,26 @@ class MrosKeyboardService : InputMethodService() {
 
     // ---------------- Bufer tarixi ----------------
 
-    fun clipHistory(): List<String> = prefs.clips
+    /** Bufer yozuvi: matn va qadalganmi */
+    class Clip(val text: String, val pinned: Boolean)
+
+    /** Avval qadalganlar, keyin oxirgi nusxalar */
+    fun clipEntries(): List<Clip> {
+        val pinned = prefs.pinnedClips
+        return pinned.map { Clip(it, true) } + prefs.clips.filter { it !in pinned }.map { Clip(it, false) }
+    }
+
+    /** Taklif qatorida ko'rsatiladigan yangi nusxa (5 daqiqa ichida, yopilmagan bo'lsa) */
+    fun recentClip(): String? {
+        val t = prefs.clipTime
+        if (t == 0L || prefs.clipDismissed >= t) return null
+        if (System.currentTimeMillis() - t > 5 * 60 * 1000L) return null
+        return prefs.clips.firstOrNull()
+    }
+
+    fun dismissRecentClip() {
+        prefs.clipDismissed = System.currentTimeMillis()
+    }
 
     private fun onClipChanged() {
         val cb = clipboard ?: return
@@ -159,12 +178,31 @@ class MrosKeyboardService : InputMethodService() {
         list.add(text)
         for (c in prefs.clips) if (c != text && list.size < 25) list.add(c)
         prefs.clips = list
+        prefs.clipTime = System.currentTimeMillis()
+        root?.onClipboardChanged()
+    }
+
+    fun pinClip(text: String, pin: Boolean) {
+        val list = prefs.pinnedClips.filter { it != text }
+        prefs.pinnedClips = if (pin) listOf(text) + list else list
     }
 
     fun removeClip(text: String) {
         prefs.clips = prefs.clips.filter { it != text }
+        prefs.pinnedClips = prefs.pinnedClips.filter { it != text }
     }
 
+    /** Tahrirlangan matn eski o'rnini egallaydi (qadalgan bo'lsa — qadalganicha qoladi) */
+    fun replaceClip(old: String, new: String) {
+        if (new.isBlank()) {
+            removeClip(old)
+            return
+        }
+        prefs.clips = prefs.clips.map { if (it == old) new else it }.distinct()
+        prefs.pinnedClips = prefs.pinnedClips.map { if (it == old) new else it }.distinct()
+    }
+
+    /** Qadalganlar qoladi */
     fun clearClips() {
         prefs.clips = emptyList()
     }

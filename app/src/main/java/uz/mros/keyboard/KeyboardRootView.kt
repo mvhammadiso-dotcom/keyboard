@@ -22,9 +22,9 @@ import android.widget.LinearLayout
  */
 class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     KeyboardView.Host, ToolbarView.Host, EmojiPanelView.Host, EmojiSearchView.Host, ClipboardPanelView.Host,
-    MenuPanelView.Host, TranslateView.Host {
+    MenuPanelView.Host, TranslateView.Host, ClipEditView.Host, VoiceInput.Listener {
 
-    enum class Panel { KEYS, EMOJI, EMOJI_SEARCH, CLIPBOARD, MENU, TRANSLATE }
+    enum class Panel { KEYS, EMOJI, EMOJI_SEARCH, CLIPBOARD, MENU, TRANSLATE, CLIP_EDIT, VOICE }
 
     override val prefs: Prefs = ime.prefs
     private val density = resources.displayMetrics.density
@@ -42,6 +42,14 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private val clipPanel = ClipboardPanelView(ime, this)
     private val menuPanel = MenuPanelView(ime, this)
     private val translateView = TranslateView(ime, this)
+    private val clipEditView = ClipEditView(ime, this)
+    private val voice = VoiceInput(ime, this)
+    private var voiceStatusText = ""
+    private var voiceLevelValue = 0f
+    /** Joriy gap: oldiga bo'shliq kerakmi, bosh harf bilanmi */
+    private var voiceSegStarted = false
+    private var voicePrefix = ""
+    private var voiceCap = false
 
     /** Tarjima yozish to'xtaganda so'raladi */
     private val translateTask = Runnable { requestTranslation() }
@@ -98,6 +106,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         content.addView(toolbar, LinearLayout.LayoutParams(match, dp(46f).toInt()))
         content.addView(searchView, LinearLayout.LayoutParams(match, wrap))
         content.addView(translateView, LinearLayout.LayoutParams(match, wrap))
+        content.addView(clipEditView, LinearLayout.LayoutParams(match, wrap))
         content.addView(keyboard, LinearLayout.LayoutParams(match, wrap))
         content.addView(emojiPanel, LinearLayout.LayoutParams(match, wrap))
         content.addView(clipPanel, LinearLayout.LayoutParams(match, wrap))
@@ -119,6 +128,9 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     fun onStartInput(info: EditorInfo, restarting: Boolean) {
         if (panel == Panel.TRANSLATE) endTranslation()
+        beforeCache = null
+        hasSelection = info.initialSelStart != info.initialSelEnd
+        cursorPos = if (!hasSelection) info.initialSelEnd else -1
         editorInfo = info
         lang = prefs.currentLang
         ime.suggest.prepare(lang)
@@ -212,7 +224,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     companion object {
         /** Har bir holat (tik/yonbosh) uchun oxirgi ma'lum insetlar — qayta ochilganda sakrash bo'lmasin */
         private val lastInsets = HashMap<Int, IntArray>()
-        private const val SUGGEST_DELAY_MS = 45L
+        private const val SUGGEST_DELAY_MS = 40L
+        private const val CACHE_LEN = 96
         private const val TRANSLATE_DELAY_MS = 450L
     }
 
@@ -223,14 +236,24 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     fun onFinishInput() {
         keyboard.cancelAll()
+        if (panel == Panel.VOICE) showPanel(Panel.KEYS)
         if (panel == Panel.TRANSLATE) {
             endTranslation()
             showPanel(Panel.KEYS)
         }
     }
 
-    fun onSelectionUpdate() {
-        val external = SystemClock.uptimeMillis() - lastOwnEdit > 300L
+    fun onSelectionUpdate(selStart: Int, selEnd: Int) {
+        hasSelection = selStart != selEnd
+        val recent = SystemClock.uptimeMillis() - lastOwnEdit <= 300L
+        // Kursor biz kutgan joydami? (ilova matnni o'zi o'zgartirgan bo'lsa — nusxani tashlaymiz)
+        val consistent = cursorPos >= 0 && !hasSelection &&
+            (selEnd == cursorPos || (recent && selEnd in 0 until cursorPos))
+        if (!consistent) {
+            beforeCache = null
+            cursorPos = if (selStart == selEnd) selEnd else -1
+        }
+        val external = !recent || !consistent
         if (external) {
             autoSpaced = false
             updateAutoShift()
@@ -359,16 +382,20 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         toolbar.mode = when (p) {
             Panel.CLIPBOARD -> ToolbarView.Mode.CLIPBOARD
             Panel.MENU -> ToolbarView.Mode.MENU
+            Panel.VOICE -> ToolbarView.Mode.VOICE
             else -> ToolbarView.Mode.NORMAL
         }
+        if (prev == Panel.VOICE && p != Panel.VOICE) endVoice()
         if (prev == Panel.TRANSLATE && p != Panel.TRANSLATE) {
             endTranslation()
             translateView.closePicker()
         }
-        toolbar.visibility = if (p == Panel.KEYS || p == Panel.CLIPBOARD || p == Panel.MENU) View.VISIBLE else View.GONE
+        toolbar.visibility = if (p == Panel.KEYS || p == Panel.CLIPBOARD || p == Panel.MENU || p == Panel.VOICE) View.VISIBLE else View.GONE
+        clipEditView.visibility = if (p == Panel.CLIP_EDIT) View.VISIBLE else View.GONE
         searchView.visibility = if (p == Panel.EMOJI_SEARCH) View.VISIBLE else View.GONE
         translateView.visibility = if (p == Panel.TRANSLATE) View.VISIBLE else View.GONE
-        keyboard.visibility = if (p == Panel.KEYS || p == Panel.EMOJI_SEARCH || p == Panel.TRANSLATE) View.VISIBLE else View.GONE
+        keyboard.visibility = if (p == Panel.KEYS || p == Panel.EMOJI_SEARCH || p == Panel.TRANSLATE ||
+            p == Panel.CLIP_EDIT || p == Panel.VOICE) View.VISIBLE else View.GONE
         emojiPanel.visibility = if (p == Panel.EMOJI) View.VISIBLE else View.GONE
         clipPanel.visibility = if (p == Panel.CLIPBOARD) View.VISIBLE else View.GONE
         menuPanel.visibility = if (p == Panel.MENU) View.VISIBLE else View.GONE
@@ -399,6 +426,13 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 updateSuggestions()
             }
             Panel.CLIPBOARD -> clipPanel.refresh()
+            Panel.CLIP_EDIT -> {
+                if (kind.isPad) kind = LayoutKind.LETTERS
+                shiftState = 0
+                rebuildLayout()
+                keyboard.enterAction = EnterAction.NEWLINE
+            }
+            Panel.VOICE -> toolbar.setSuggestions(null, emptyList())
             Panel.TRANSLATE -> {
                 translateView.setText("")
                 translateView.status = null
@@ -426,7 +460,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         keyboard.layout = Layouts.build(kind, lang, opts)
         keyboard.spaceLabel = if (kind == LayoutKind.LETTERS) lang.label else ""
         keyboard.shiftState = shiftState
-        if (panel != Panel.EMOJI_SEARCH && panel != Panel.TRANSLATE) keyboard.enterAction = enterActionFor(editorInfo)
+        if (panel != Panel.EMOJI_SEARCH && panel != Panel.TRANSLATE && panel != Panel.CLIP_EDIT) keyboard.enterAction = enterActionFor(editorInfo)
         toolbar.invalidate()
     }
 
@@ -487,6 +521,15 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     override fun overlaySpaceAbove(): Float = (content.top + keyboard.top).toFloat()
 
     override fun onChar(text: String, key: Key) {
+        if (panel == Panel.VOICE) showPanel(Panel.KEYS)
+        if (panel == Panel.CLIP_EDIT) {
+            clipEditView.setText(clipEditView.text + text)
+            if (shiftState == 1) {
+                shiftState = 0
+                keyboard.shiftState = 0
+            }
+            return
+        }
         if (panel == Panel.EMOJI_SEARCH) {
             searchView.setQuery(searchView.query + text.lowercase())
             return
@@ -503,12 +546,13 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         markEdit()
         val single = text.length == 1
         if (single && text[0] in ".,!?;:" && autoSpaced) {
-            val before = ic.getTextBeforeCursor(1, 0)
-            if (before != null && before.toString() == " ") {
+            if (textBefore(ic).endsWith(" ")) {
                 ic.beginBatchEdit()
                 ic.deleteSurroundingText(1, 0)
                 ic.commitText("$text ", 1)
                 ic.endBatchEdit()
+                cDelete(1)
+                cCommit("$text ")
                 autoSpaced = true
                 afterSeparator()
                 return
@@ -517,6 +561,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val separator = single && !text[0].isLetterOrDigit() && !isApostrophe(text[0])
         if (separator) learnPreviousWord(ic)
         ic.commitText(text, 1)
+        cCommit(text)
         autoSpaced = false
         if (separator) {
             afterSeparator()
@@ -530,6 +575,19 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     }
 
     override fun onFunctionKey(key: Key) {
+        if (panel == Panel.VOICE && key.type != KeyType.SHIFT) showPanel(Panel.KEYS)
+        if (panel == Panel.CLIP_EDIT) {
+            when (key.type) {
+                KeyType.SPACE -> {
+                    clipEditView.setText(clipEditView.text + " "); return
+                }
+                KeyType.ENTER -> {
+                    clipEditView.setText(clipEditView.text + "\n"); return
+                }
+                KeyType.EMOJI, KeyType.GLOBE -> return
+                else -> {}
+            }
+        }
         when (key.type) {
             KeyType.SHIFT -> handleShift()
             KeyType.SPACE -> handleSpace()
@@ -545,6 +603,12 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     }
 
     override fun onBackspace(repeat: Boolean) {
+        if (panel == Panel.VOICE) showPanel(Panel.KEYS)
+        if (panel == Panel.CLIP_EDIT) {
+            val t = clipEditView.text
+            if (t.isNotEmpty()) clipEditView.setText(t.substring(0, t.length - lastGraphemeLength(t)))
+            return
+        }
         if (panel == Panel.EMOJI_SEARCH) {
             val q = searchView.query
             if (q.isNotEmpty()) searchView.setQuery(q.substring(0, q.offsetByCodePoints(q.length, -1)))
@@ -564,6 +628,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         markEdit()
         autoSpaced = false
         ime.sendDownUpKeyEvents(if (dir < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
+        cReset()
         updateSuggestions()
     }
 
@@ -580,6 +645,58 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     // ================= matn amallari =================
 
     private fun ic(): InputConnection? = ime.currentInputConnection
+
+    // ---- kursordan oldingi matn nusxasi ----
+    // Ilovadan matnni so'rash (getTextBeforeCursor) — sinxron chaqiruv: ilova band bo'lsa yozish sekinlashadi.
+    // Shuning uchun o'zimiz kiritgan/o'chirganimizni shu yerda hisoblab boramiz, ilovadan faqat kerak bo'lganda so'raymiz.
+    private var beforeCache: String? = null
+    private var hasSelection = false
+    /** Biz kutayotgan kursor joyi (-1 — noma'lum) */
+    private var cursorPos = -1
+
+    private fun textBefore(ic: InputConnection): String {
+        beforeCache?.let { return it }
+        val t = try {
+            ic.getTextBeforeCursor(CACHE_LEN, 0)?.toString() ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+        beforeCache = t
+        return t
+    }
+
+    private fun cCommit(text: String) {
+        beforeCache = beforeCache?.let { (it + text).takeLast(CACHE_LEN) }
+        if (cursorPos >= 0) cursorPos += text.length
+    }
+
+    private fun cDelete(n: Int) {
+        val b = beforeCache
+        if (b != null) {
+            // nusxa kesilgan bo'lsa (uzun matn) va juda qisqarib qolsa — keyingi safar qayta so'raymiz
+            beforeCache = if (b.length >= CACHE_LEN && b.length - n < 48) null else b.dropLast(n.coerceAtMost(b.length))
+        }
+        if (cursorPos >= 0) cursorPos = (cursorPos - n).coerceAtLeast(0)
+    }
+
+    private fun cReset() {
+        beforeCache = null
+        cursorPos = -1
+    }
+
+    /** Gap boshimi (avtomatik bosh harf) — ilovaga murojaatsiz. null — aniqlab bo'lmadi. */
+    private fun localCaps(inputType: Int, b: String): Boolean? {
+        if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+        if (inputType and (InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or InputType.TYPE_TEXT_FLAG_CAP_WORDS) != 0) return null
+        if (inputType and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES == 0) return false
+        var i = b.length
+        while (i > 0 && (b[i - 1] == ' ' || b[i - 1] == '\u00A0')) i--
+        if (i == 0) return if (b.length < CACHE_LEN) true else null
+        if (b[i - 1] == '\n') return true
+        if (i == b.length) return false
+        while (i > 0 && b[i - 1] in "\"')]”’»") i--
+        return i > 0 && b[i - 1] in ".!?…"
+    }
 
     private fun markEdit() {
         lastOwnEdit = SystemClock.uptimeMillis()
@@ -600,7 +717,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     private fun learnPreviousWord(ic: InputConnection) {
         if (!learningAllowed) return
-        val w = currentWord(ic.getTextBeforeCursor(48, 0))
+        val w = currentWord(textBefore(ic))
         if (w.length >= 2) ime.suggest.learn(lang, w)
     }
 
@@ -635,12 +752,14 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val now = SystemClock.uptimeMillis()
         learnPreviousWord(ic)
         if (prefs.doubleSpacePeriod && variant == FieldVariant.NORMAL && now - lastSpaceTime < 1000L) {
-            val before = ic.getTextBeforeCursor(2, 0)
-            if (before != null && before.length == 2 && before[1] == ' ' && (before[0].isLetterOrDigit() || before[0] in "\"')»”")) {
+            val before = textBefore(ic).takeLast(2)
+            if (before.length == 2 && before[1] == ' ' && (before[0].isLetterOrDigit() || before[0] in "\"')»”")) {
                 ic.beginBatchEdit()
                 ic.deleteSurroundingText(1, 0)
                 ic.commitText(". ", 1)
                 ic.endBatchEdit()
+                cDelete(1)
+                cCommit(". ")
                 lastSpaceTime = 0L
                 autoSpaced = false
                 afterSeparator()
@@ -648,6 +767,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             }
         }
         ic.commitText(" ", 1)
+        cCommit(" ")
         lastSpaceTime = now
         autoSpaced = false
         afterSeparator()
@@ -672,8 +792,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val noEnterAction = ei == null || (ei.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
         if (!noEnterAction && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
             ic.performEditorAction(action)
+            cReset()
         } else {
             ime.sendKeyChar('\n')
+            cCommit("\n")
         }
         afterSeparator()
     }
@@ -683,15 +805,19 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         markEdit()
         autoSpaced = false
         lastSpaceTime = 0L
-        val sel = ic.getSelectedText(0)
+        val sel = if (hasSelection) ic.getSelectedText(0) else null
         if (!sel.isNullOrEmpty()) {
             ic.commitText("", 1)
+            cReset()
         } else {
-            val before = ic.getTextBeforeCursor(32, 0)
-            if (before == null || before.isEmpty()) {
+            val before = textBefore(ic)
+            if (before.isEmpty()) {
                 ime.sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+                cReset()
             } else {
-                ic.deleteSurroundingText(lastGraphemeLength(before.toString()), 0)
+                val n = lastGraphemeLength(before)
+                ic.deleteSurroundingText(n, 0)
+                cDelete(n)
             }
         }
         updateAutoShift()
@@ -715,7 +841,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         if (kind != LayoutKind.LETTERS || shiftState == 2 || panel == Panel.EMOJI_SEARCH || panel == Panel.TRANSLATE) return
         val ei = editorInfo
         val ic = ic()
-        val caps = if (autoCapAllowed && ei != null && ic != null) ic.getCursorCapsMode(ei.inputType) != 0 else false
+        val caps = if (autoCapAllowed && ei != null && ic != null) {
+            val b = beforeCache
+            (if (b != null) localCaps(ei.inputType, b) else null) ?: (ic.getCursorCapsMode(ei.inputType) != 0)
+        } else false
         shiftState = if (caps) 1 else 0
         keyboard.shiftState = shiftState
     }
@@ -741,7 +870,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             toolbar.setSuggestions(null, emptyList())
             return
         }
-        val word = currentWord(ic.getTextBeforeCursor(48, 0))
+        val word = currentWord(textBefore(ic))
         if (word.isEmpty()) {
             toolbar.setSuggestions(null, emptyList())
             return
@@ -774,6 +903,18 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     override val langShort: String
         get() = if (prefs.languages.size > 1) lang.short else ""
 
+    override val recentClip: String?
+        get() = if (variant == FieldVariant.PASSWORD || editorInfo == null) null else ime.recentClip()
+
+    override val voiceStatus: String get() = voiceStatusText
+    override val voiceLevel: Float get() = voiceLevelValue
+
+    /** Boshqa ilovada nusxa olindi — taklif qatorida ko'rsatamiz */
+    fun onClipboardChanged() {
+        toolbar.invalidate()
+        if (panel == Panel.CLIPBOARD) clipPanel.refresh()
+    }
+
     override val translateAvailable: Boolean
         get() = variant != FieldVariant.PASSWORD && fieldKind != LayoutKind.NUMPAD && editorInfo != null
 
@@ -799,6 +940,25 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             ToolbarView.ACTION_BACK -> showPanel(Panel.KEYS)
             ToolbarView.ACTION_LANG -> nextLanguage()
             ToolbarView.ACTION_TRANSLATE -> showPanel(Panel.TRANSLATE)
+            ToolbarView.ACTION_VOICE -> startVoice()
+            ToolbarView.ACTION_VOICE_STOP -> showPanel(Panel.KEYS)
+            ToolbarView.ACTION_PASTE_CLIP -> {
+                val t = ime.recentClip()
+                ime.dismissRecentClip()
+                val ic = ic()
+                if (t != null && ic != null) {
+                    markEdit()
+                    ic.commitText(t, 1)
+                    cCommit(t)
+                    autoSpaced = false
+                    afterSeparator()
+                }
+                toolbar.invalidate()
+            }
+            ToolbarView.ACTION_DISMISS_CLIP -> {
+                ime.dismissRecentClip()
+                toolbar.invalidate()
+            }
             ToolbarView.ACTION_CLEAR_CLIPS -> {
                 ime.clearClips()
                 clipPanel.refresh()
@@ -830,7 +990,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 if (!prefs.learnWords) learningAllowed = false
             }
             "typing" -> if (!prefs.autoCap) autoCapAllowed = false
-            "vibrate", "sound" -> ime.feedback.key(KeyType.CHAR) // sinab ko'rish uchun
+            "vibrate", "sound" -> {
+                ime.feedback.reload()
+                ime.feedback.key(KeyType.CHAR) // sinab ko'rish uchun
+            }
             "background" -> applyTheme(force = true)
         }
         toolbar.invalidate()
@@ -854,12 +1017,15 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         if (isTyped) {
             if (learningAllowed) ime.suggest.learn(lang, text)
             ic.commitText(" ", 1)
+            cCommit(" ")
         } else {
-            val word = currentWord(ic.getTextBeforeCursor(48, 0))
+            val word = currentWord(textBefore(ic))
             ic.beginBatchEdit()
             if (word.isNotEmpty()) ic.deleteSurroundingText(word.length, 0)
             ic.commitText("$text ", 1)
             ic.endBatchEdit()
+            cDelete(word.length)
+            cCommit("$text ")
             if (learningAllowed) ime.suggest.learn(lang, text)
         }
         autoSpaced = true
@@ -883,6 +1049,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                     markEdit()
                     it.setComposingText("", 1)
                     it.finishComposingText()
+                    cReset()
                 }
                 translateComposing = false
             }
@@ -910,6 +1077,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             markEdit()
             // composing matn: har safar yangi tarjima avvalgisining o'rnini egallaydi
             ic.setComposingText(result, 1)
+            cReset()
             translateComposing = true
             if (finishAfterTranslate) {
                 finishAfterTranslate = false
@@ -933,6 +1101,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             markEdit()
             ic.finishComposingText()
             if (addSpace) ic.commitText(" ", 1)
+            cReset()
         }
         translateComposing = false
         translateSeq++
@@ -982,6 +1151,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val ic = ic() ?: return
         markEdit()
         ic.commitText(emoji, 1)
+        cCommit(emoji)
         autoSpaced = false
         val recents = ArrayList<String>()
         recents.add(emoji)
@@ -1003,16 +1173,125 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     // ================= Bufer =================
 
-    override fun clipItems(): List<String> = ime.clipHistory()
+    override fun clipEntries(): List<MrosKeyboardService.Clip> = ime.clipEntries()
+
+    override fun onClipPin(text: String, pin: Boolean) = ime.pinClip(text, pin)
+
+    override fun onClipEdit(text: String) {
+        clipEditView.start(text)
+        showPanel(Panel.CLIP_EDIT)
+    }
+
+    override fun onClipEditCancel() = showPanel(Panel.CLIPBOARD)
+
+    override fun onClipEditSave(original: String, edited: String) {
+        ime.replaceClip(original, edited)
+        showPanel(Panel.CLIPBOARD)
+    }
 
     override fun onClipPaste(text: String) {
         val ic = ic() ?: return
         markEdit()
         ic.commitText(text, 1)
+        cCommit(text)
         showPanel(Panel.KEYS)
     }
 
     override fun onClipDelete(text: String) = ime.removeClip(text)
 
     override fun onClipFeedback() = ime.feedback.key(KeyType.CHAR)
+
+    // ================= Ovoz bilan yozish =================
+
+    private fun toast(msg: String) {
+        try {
+            android.widget.Toast.makeText(ime, msg, android.widget.Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun startVoice() {
+        if (!voice.hasPermission()) {
+            // klaviatura o'zi ruxsat so'ray olmaydi — ilova oynasi so'raydi
+            toast("Mikrofonga ruxsat bering, keyin 🎤 ni qayta bosing")
+            val i = Intent(ime, SettingsActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(Notifier.EXTRA_OPEN, SettingsActivity.OPEN_MIC)
+            try {
+                ime.startActivity(i)
+            } catch (_: Exception) {
+            }
+            return
+        }
+        if (!voice.isAvailable()) {
+            toast("Ovozli yozish uchun telefonda Google ilovasi kerak")
+            return
+        }
+        voiceStatusText = "Gapiring…"
+        voiceLevelValue = 0f
+        voiceSegStarted = false
+        showPanel(Panel.VOICE)
+        voice.start(VoiceInput.tagFor(lang))
+    }
+
+    private fun endVoice() {
+        voice.stop()
+        val ic = ic()
+        if (ic != null && voiceSegStarted) {
+            ic.finishComposingText()
+            cReset()
+        }
+        voiceSegStarted = false
+    }
+
+    private fun voiceText(raw: String): String {
+        var t = if (lang == Lang.UZC) UzTranslit.toCyrillic(raw) else raw
+        if (voiceCap && t.isNotEmpty()) t = t.replaceFirstChar { it.uppercaseChar() }
+        return voicePrefix + t
+    }
+
+    private fun beginVoiceSegment(ic: InputConnection) {
+        if (voiceSegStarted) return
+        voiceSegStarted = true
+        val b = textBefore(ic)
+        voicePrefix = if (b.isNotEmpty() && !b.last().isWhitespace()) " " else ""
+        val ei = editorInfo
+        voiceCap = autoCapAllowed && ei != null &&
+            ((localCaps(ei.inputType, b) ?: (ic.getCursorCapsMode(ei.inputType) != 0)))
+    }
+
+    override fun onVoicePartial(text: String) {
+        if (panel != Panel.VOICE) return
+        val ic = ic() ?: return
+        beginVoiceSegment(ic)
+        markEdit()
+        ic.setComposingText(voiceText(text), 1)
+        cReset()
+    }
+
+    override fun onVoiceFinal(text: String) {
+        if (panel != Panel.VOICE) return
+        val ic = ic() ?: return
+        beginVoiceSegment(ic)
+        markEdit()
+        ic.beginBatchEdit()
+        ic.setComposingText(voiceText(text), 1)
+        ic.finishComposingText()
+        ic.commitText(" ", 1)
+        ic.endBatchEdit()
+        cReset()
+        voiceSegStarted = false
+    }
+
+    override fun onVoiceStatus(status: String, level: Float) {
+        voiceStatusText = status
+        // yumshoq o'zgarsin
+        voiceLevelValue = voiceLevelValue * 0.5f + level * 0.5f
+        if (panel == Panel.VOICE) toolbar.invalidate()
+    }
+
+    override fun onVoiceEnd(error: String?) {
+        if (error != null) toast(error)
+        if (panel == Panel.VOICE) showPanel(Panel.KEYS)
+    }
 }

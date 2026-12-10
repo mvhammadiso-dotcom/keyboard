@@ -519,4 +519,54 @@ object Icons {
             p.textAlign = oldAlign
         }
     }
+
+    /** Qadash (bulavka) */
+    fun pin(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint, filled: Boolean = false) {
+        c.save()
+        c.rotate(40f, cx, cy)
+        path.reset()
+        path.moveTo(cx - 0.16f * s, cy - 0.44f * s)
+        path.lineTo(cx + 0.16f * s, cy - 0.44f * s)
+        path.lineTo(cx + 0.12f * s, cy - 0.1f * s)
+        path.lineTo(cx + 0.3f * s, cy + 0.08f * s)
+        path.lineTo(cx - 0.3f * s, cy + 0.08f * s)
+        path.lineTo(cx - 0.12f * s, cy - 0.1f * s)
+        path.close()
+        if (filled) fill(p) { c.drawPath(path, p) }
+        stroke(p) {
+            c.drawPath(path, p)
+            c.drawLine(cx, cy + 0.08f * s, cx, cy + 0.48f * s, p)
+        }
+        c.restore()
+    }
+
+    /** Tahrirlash (qalam) */
+    fun pencil(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        c.save()
+        c.rotate(45f, cx, cy)
+        path.reset()
+        path.moveTo(cx - 0.11f * s, cy - 0.46f * s)
+        path.lineTo(cx + 0.11f * s, cy - 0.46f * s)
+        path.lineTo(cx + 0.11f * s, cy + 0.26f * s)
+        path.lineTo(cx, cy + 0.46f * s)
+        path.lineTo(cx - 0.11f * s, cy + 0.26f * s)
+        path.close()
+        stroke(p) {
+            c.drawPath(path, p)
+            c.drawLine(cx - 0.11f * s, cy - 0.3f * s, cx + 0.11f * s, cy - 0.3f * s, p)
+        }
+        c.restore()
+    }
+
+    /** Mikrofon */
+    fun mic(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            oval.set(cx - 0.15f * s, cy - 0.46f * s, cx + 0.15f * s, cy + 0.12f * s)
+            c.drawRoundRect(oval, 0.15f * s, 0.15f * s, p)
+            oval.set(cx - 0.3f * s, cy - 0.2f * s, cx + 0.3f * s, cy + 0.3f * s)
+            c.drawArc(oval, 0f, 180f, false, p)
+            c.drawLine(cx, cy + 0.3f * s, cx, cy + 0.46f * s, p)
+            c.drawLine(cx - 0.14f * s, cy + 0.46f * s, cx + 0.14f * s, cy + 0.46f * s, p)
+        }
+    }
 }

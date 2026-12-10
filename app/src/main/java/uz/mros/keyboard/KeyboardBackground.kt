@@ -111,8 +111,12 @@ object KeyboardBackground {
         try {
             val cr = ctx.contentResolver
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                ?: return "Rasmni oʻqib boʻlmadi"
+            // inJustDecodeBounds rejimida decodeStream doim null qaytaradi — faqat o'lchamni o'qiymiz
+            val opened = cr.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+                true
+            } ?: false
+            if (!opened) return "Rasmni oʻqib boʻlmadi"
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return "Bu rasm fayli emas"
             var sample = 1
             while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2

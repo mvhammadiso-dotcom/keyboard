@@ -1,6 +1,7 @@
 package uz.mros.keyboard
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -52,6 +53,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
             springs.clear()
             ripples.clear()
             field = v
+            cacheValid = false
             computeRects()
             invalidate()
         }
@@ -198,6 +200,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
             }
         }
         val keyH = rowH - gapV
+        cacheValid = false
         keyRadius = min(dp(11f), keyH * 0.27f)
         letterSize = min(dp(if (L.kind.isPad) 27f else 25f), keyH * (if (L.kind.isPad) 0.5f else 0.54f))
         labelSize = min(dp(15.5f), keyH * 0.35f)
@@ -228,8 +231,31 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         ripples.removeAll { now - it.start > RIPPLE_MS }
         if (ripples.isNotEmpty()) animating = true
 
+        // 1) o'zgarmaydigan tugma fonlari — tayyor rasmdan (harakatdagi tugmalar joyi kesib qo'yiladi)
+        ensureKeyCache(L, g)
+        animatedKeys.clear()
+        animatedKeys.addAll(pressedKeys)
+        animatedKeys.addAll(springs.keys)
+        for (r in ripples) animatedKeys.add(r.key)
+        val pk = previewKey
+        if (pk != null && popup == null) animatedKeys.add(pk)
+        val cache = keyCache
+        if (cache != null) {
+            c.save()
+            val pad = dp(3f)
+            for (k in animatedKeys) c.clipOutRect(k.rect.left - pad, k.rect.top - pad, k.rect.right + pad, k.rect.bottom + pad)
+            c.drawBitmap(cache, 0f, 0f, null)
+            c.restore()
+        }
+
+        // 2) harflar (arzon) va harakatdagi tugmalar (to'liq)
         for (k in L.allKeys) {
             if (k.type == KeyType.SPACER) continue
+            if (k !in animatedKeys) {
+                if (cache == null || !isCached(k)) g.drawGlass(c, k.rect, keyRadius, fillFor(k), 0f)
+                drawLabel(c, k, g)
+                continue
+            }
             val pressed = if (k in pressedKeys) 1f else 0f
             val s = springs[k]?.x ?: 1f
             val scaled = abs(s - 1f) > 0.001f
@@ -254,6 +280,35 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
             postInvalidateOnAnimation()
         } else {
             lastFrame = 0L
+        }
+    }
+
+    // ================= tugma fonlari keshi =================
+    private var keyCache: Bitmap? = null
+    private var cacheValid = false
+    private var cacheGlass: GlassTheme? = null
+    private val animatedKeys = HashSet<Key>()
+
+    /** Shift va Enter holatiga qarab rangi o'zgaradi — ular keshga kirmaydi */
+    private fun isCached(k: Key) = k.type != KeyType.SHIFT && k.type != KeyType.ENTER && k.type != KeyType.SPACER
+
+    private fun ensureKeyCache(L: KeyboardLayout, g: GlassTheme) {
+        val w = width
+        val h = height
+        if (w <= 0 || h <= 0) return
+        val old = keyCache
+        if (cacheValid && cacheGlass === g && old != null && old.width == w && old.height == h) return
+        try {
+            // har safar yangi rasm: eskisini chizish oqimi (RenderThread) hali ishlatayotgan bo'lishi mumkin
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val bc = Canvas(bmp)
+            for (k in L.allKeys) if (isCached(k)) g.drawGlass(bc, k.rect, keyRadius, fillFor(k), 0f)
+            keyCache = bmp
+            cacheGlass = g
+            cacheValid = true
+        } catch (_: OutOfMemoryError) {
+            keyCache = null
+            cacheValid = false
         }
     }
 
@@ -764,6 +819,8 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
 
     override fun onDetachedFromWindow() {
         cancelAll()
+        keyCache = null
+        cacheValid = false
         super.onDetachedFromWindow()
     }
 

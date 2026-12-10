@@ -20,6 +20,11 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
         val langShort: String
         /** Tarjimon tugmasi ko'rsatilsinmi (parol va raqam maydonlarida — yo'q) */
         val translateAvailable: Boolean
+        /** Yangi nusxa olingan matn (taklif qatorida ko'rsatiladi) yoki null */
+        val recentClip: String?
+        /** Ovozli yozish holati */
+        val voiceStatus: String
+        val voiceLevel: Float
         fun onToolbarAction(action: Int)
         fun onSuggestionPicked(text: String, isTyped: Boolean)
     }
@@ -34,9 +39,13 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
         const val ACTION_LANG = 7
         const val ACTION_MENU = 8
         const val ACTION_TRANSLATE = 9
+        const val ACTION_VOICE = 10
+        const val ACTION_PASTE_CLIP = 11
+        const val ACTION_DISMISS_CLIP = 12
+        const val ACTION_VOICE_STOP = 13
     }
 
-    enum class Mode { NORMAL, CLIPBOARD, MENU }
+    enum class Mode { NORMAL, CLIPBOARD, MENU, VOICE }
 
     private val density = resources.displayMetrics.density
     private fun dp(v: Float) = v * density
@@ -87,6 +96,9 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                 items.add(Item(ACTION_BACK, RectF(dp(4f), 0f, dp(4f) + btn * 2.6f, h)))
                 items.add(Item(ACTION_CLEAR_CLIPS, RectF(w - dp(4f) - btn, 0f, w - dp(4f), h)))
             }
+            mode == Mode.VOICE -> {
+                items.add(Item(ACTION_VOICE_STOP, RectF(w - dp(6f) - btn, 0f, w - dp(6f), h)))
+            }
             mode == Mode.MENU -> {
                 items.add(Item(ACTION_BACK, RectF(dp(4f), 0f, dp(4f) + btn * 3.4f, h)))
                 items.add(Item(ACTION_THEME, RectF(w - dp(8f) - btn * 2, 0f, w - dp(8f) - btn, h)))
@@ -101,6 +113,13 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                 if (s0 != null) items.add(Item(0, RectF(slotW, 0f, slotW * 2, h), s0))
                 if (s1 != null) items.add(Item(0, RectF(slotW * 2, 0f, w, h), s1))
             }
+            mode == Mode.NORMAL && host.recentClip != null -> {
+                // oxirgi nusxa: uzun "chip" (bosilsa — joylanadi), oxirida ✕ — ikonkalarni qaytaradi
+                val clipText = host.recentClip
+                val xR = RectF(w - dp(4f) - btn, 0f, w - dp(4f), h)
+                items.add(Item(ACTION_PASTE_CLIP, RectF(dp(6f), 0f, xR.left - dp(2f), h), clipText))
+                items.add(Item(ACTION_DISMISS_CLIP, xR))
+            }
             else -> {
                 var x = dp(6f)
                 // ☰ menyu (mavzu, ovoz, tebranish, sozlamalar) + bufer
@@ -114,7 +133,12 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                     x += chipW + dp(2f)
                 }
                 // tarjimon — til almashtirish tugmasi yonida
-                if (host.translateAvailable) items.add(Item(ACTION_TRANSLATE, RectF(x, 0f, x + btn, h)))
+                if (host.translateAvailable) {
+                    items.add(Item(ACTION_TRANSLATE, RectF(x, 0f, x + btn, h)))
+                    x += btn + dp(2f)
+                    // ovoz bilan yozish
+                    items.add(Item(ACTION_VOICE, RectF(x, 0f, x + btn, h)))
+                }
                 items.add(Item(ACTION_HIDE, RectF(w - dp(6f) - btn, 0f, w - dp(6f), h)))
             }
         }
@@ -140,6 +164,24 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                 ACTION_MENU -> Icons.menu(c, cx, cy, s, iconPaint)
                 ACTION_CLIPBOARD -> Icons.clipboard(c, cx, cy, s, iconPaint)
                 ACTION_TRANSLATE -> Icons.translate(c, cx, cy, s, iconPaint)
+                ACTION_VOICE -> Icons.mic(c, cx, cy, s, iconPaint)
+                ACTION_DISMISS_CLIP -> Icons.close(c, cx, cy, dp(15f), iconPaint)
+                ACTION_VOICE_STOP -> Icons.close(c, cx, cy, dp(16f), iconPaint)
+                ACTION_PASTE_CLIP -> {
+                    tmp.set(it.rect.left, cy - dp(16f), it.rect.right, cy + dp(16f))
+                    g.drawGlass(c, tmp, dp(16f), GlassTheme.Fill.CHAR, if (pressed?.action == ACTION_PASTE_CLIP) 1f else 0f, withShadow = false)
+                    iconPaint.color = g.accent
+                    Icons.clipboard(c, tmp.left + dp(18f), cy, dp(17f), iconPaint)
+                    iconPaint.color = g.icon
+                    textPaint.textAlign = Paint.Align.LEFT
+                    textPaint.textSize = dp(15f)
+                    textPaint.color = g.text
+                    val one = (it.text ?: "").replace('\n', ' ').trim()
+                    val txt = TextUtils.ellipsize(one, textPaint, tmp.width() - dp(44f), TextUtils.TruncateAt.END).toString()
+                    c.drawText(txt, tmp.left + dp(34f), cy - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint)
+                    textPaint.textAlign = Paint.Align.CENTER
+                    textPaint.textSize = dp(16.5f)
+                }
                 ACTION_THEME -> Icons.theme(c, cx, cy, s, iconPaint, host.themeMode)
                 ACTION_HIDE -> Icons.chevronDown(c, cx, cy, s, iconPaint)
                 ACTION_CLEAR_CLIPS -> Icons.trash(c, cx, cy, s, iconPaint)
@@ -167,6 +209,23 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                     c.drawText(txt, cx, cy - (paint.descent() + paint.ascent()) / 2f, paint)
                 }
             }
+        }
+        if (mode == Mode.VOICE) {
+            // pulsatsiyalanuvchi mikrofon + holat
+            val mx = dp(30f)
+            val lvl = host.voiceLevel
+            val r = dp(15f) + dp(7f) * lvl
+            tmp.set(mx - r, cy - r, mx + r, cy + r)
+            g.fillRound(c, tmp, r, GlassTheme.scaleAlpha(g.accent, 0.25f + 0.35f * lvl))
+            tmp.set(mx - dp(15f), cy - dp(15f), mx + dp(15f), cy + dp(15f))
+            g.fillRound(c, tmp, dp(15f), g.accent)
+            iconPaint.color = g.textAccent
+            Icons.mic(c, mx, cy, dp(18f), iconPaint)
+            boldPaint.textAlign = Paint.Align.LEFT
+            boldPaint.textSize = dp(15f)
+            c.drawText(host.voiceStatus, mx + dp(26f), cy - (boldPaint.descent() + boldPaint.ascent()) / 2f, boldPaint)
+            boldPaint.textAlign = Paint.Align.CENTER
+            boldPaint.textSize = dp(16.5f)
         }
         if (showingSuggestions()) {
             val w = width / 3f

@@ -239,46 +239,52 @@ class GlassTheme(val dark: Boolean, val density: Float, val photo: Boolean = fal
         c.drawRect(0f, 0f, fw, maxOf(1f, density * 0.9f), bgPaint)
     }
 
-    private fun blob(c: Canvas, x: Float, y: Float, r: Float, color: Int) {
-        glowPaint.shader = RadialGradient(x, y, r, color, color and 0x00FFFFFF, Shader.TileMode.CLAMP)
-        c.drawCircle(x, y, r, glowPaint)
+    // Yorug'lik/to'lqin gradientlari bir marta yaratiladi (radius = U), keyin matritsa bilan
+    // joyiga suriladi va kattalashtiriladi — har kadrda yangi obyekt yaratilmaydi (GC to'xtashlari yo'q).
+    private val U = 100f
+    private val glowShaders = Array(glowColors.size) { i ->
+        RadialGradient(0f, 0f, U, glowColors[i], glowColors[i] and 0x00FFFFFF, Shader.TileMode.CLAMP)
+    }
+    private val dropShader = RadialGradient(0f, 0f, U, rippleColor, rippleColor and 0x00FFFFFF, Shader.TileMode.CLAMP)
+    private val ringShader = RadialGradient(
+        0f, 0f, U,
+        intArrayOf(scaleAlpha(rippleColor, 0.1f), scaleAlpha(rippleColor, 0.18f), rippleColor, rippleColor and 0x00FFFFFF),
+        floatArrayOf(0f, 0.68f, 0.9f, 1f), Shader.TileMode.CLAMP
+    )
+    private val fxMatrix = Matrix()
+
+    private fun drawRadial(c: Canvas, sh: Shader, x: Float, y: Float, radius: Float, alpha: Float) {
+        fxMatrix.setScale(radius / U, radius / U)
+        fxMatrix.postTranslate(x, y)
+        sh.setLocalMatrix(fxMatrix)
+        glowPaint.shader = sh
+        glowPaint.alpha = (alpha.coerceIn(0f, 1f) * 255).toInt()
+        c.drawCircle(x, y, radius, glowPaint)
         glowPaint.shader = null
+        glowPaint.alpha = 255
     }
 
     /** Bosilgan joyda tarqaladigan yorug'lik (tugmalar orqasida). */
     fun drawGlow(c: Canvas, x: Float, y: Float, radius: Float, colorIndex: Int, alpha: Float) {
         if (alpha <= 0f || radius <= 1f) return
-        val col = scaleAlpha(glowColors[colorIndex % glowColors.size], alpha)
-        glowPaint.shader = RadialGradient(x, y, radius, col, col and 0x00FFFFFF, Shader.TileMode.CLAMP)
-        c.drawCircle(x, y, radius, glowPaint)
-        glowPaint.shader = null
+        drawRadial(c, glowShaders[colorIndex % glowShaders.size], x, y, radius, alpha)
     }
 
     /** Shakl ichida yumshoq oq yorug'lik (suv tomchisi markazi). */
     fun drawGlowClipped(c: Canvas, clip: Path, x: Float, y: Float, radius: Float, alpha: Float) {
         if (alpha <= 0f || radius <= 1f) return
-        val col = scaleAlpha(rippleColor, alpha)
         c.save()
         c.clipPath(clip)
-        glowPaint.shader = RadialGradient(x, y, radius, col, col and 0x00FFFFFF, Shader.TileMode.CLAMP)
-        c.drawCircle(x, y, radius, glowPaint)
-        glowPaint.shader = null
+        drawRadial(c, dropShader, x, y, radius, alpha)
         c.restore()
     }
 
     /** Tugma ichida tarqaladigan suv to'lqini (halqa). */
     fun drawRipple(c: Canvas, clip: Path, x: Float, y: Float, radius: Float, alpha: Float) {
         if (alpha <= 0f || radius <= 1f) return
-        val col = scaleAlpha(rippleColor, alpha)
         c.save()
         c.clipPath(clip)
-        glowPaint.shader = RadialGradient(
-            x, y, radius,
-            intArrayOf(scaleAlpha(col, 0.1f), scaleAlpha(col, 0.18f), col, col and 0x00FFFFFF),
-            floatArrayOf(0f, 0.68f, 0.9f, 1f), Shader.TileMode.CLAMP
-        )
-        c.drawCircle(x, y, radius, glowPaint)
-        glowPaint.shader = null
+        drawRadial(c, ringShader, x, y, radius, alpha)
         c.restore()
     }
 
