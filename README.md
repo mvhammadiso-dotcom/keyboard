@@ -11,7 +11,8 @@ Android uchun Gboard'ga o'xshash klaviatura — **Liquid Glass** (shisha) dizayn
 - Bo'shliq tugmasini surib kursorni siljitish, bosib turish — klaviaturalar ro'yxati
 - So'z takliflari (o'zbek, rus, ingliz) + siz yozgan so'zlarni o'rganish
 - iOS uslubidagi emoji panel: gorizontal varaqlash, bo'limlar, "tez-tez ishlatiladi", **qidiruv** (o'zbek/rus/ingliz so'zlar bilan), **teri rangini tanlash** (emoji ustida bosib turing)
-- Bufer (clipboard) tarixi — nusxa olingan matnlarni bir bosishda joylash
+- Bufer (clipboard) tarixi — bir bosishda joylash; bosib turish: qadash, tahrirlash, o'chirish. Yangi nusxa taklif qatorida chiqadi
+- **Ovoz bilan yozish** (🎤) — telefonning nutqni aniqlash xizmati orqali
 - Raqam maydonlari uchun alohida raqam paneli, email/havola maydonlari uchun @ va / tugmalari
 - **?123 → 123**: telefon teruvchisi kabi katta raqamlar (1 2 3 / 4 5 6 / 7 8 9 / * 0 #), pastida bo'shliq
 - **☰ menyu** (klaviaturaning o'zida): mavzu Tizim/Oq/Qora, tugma ovozi, tebranish, balandlik, tillar; emoji tugmasini bosib turish ham ochadi
