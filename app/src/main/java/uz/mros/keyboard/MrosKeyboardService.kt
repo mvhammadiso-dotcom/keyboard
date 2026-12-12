@@ -48,6 +48,12 @@ class MrosKeyboardService : InputMethodService() {
         return r
     }
 
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        // Google ovoz oynasidan qaytildi — aytilgan matnni maydonga qo'yamiz
+        if (attribute != null) VoicePending.deliver(this, attribute)
+    }
+
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         if (!restarting) Updater.maybeCheckInBackground(this)

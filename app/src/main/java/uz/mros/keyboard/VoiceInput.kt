@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognitionService
 import android.speech.RecognizerIntent
@@ -27,26 +29,36 @@ class VoiceInput(private val ctx: Context, private val listener: Listener) {
         fun onVoiceStatus(status: String, level: Float)
         /** Tinglash tugadi (error — xato matni yoki null) */
         fun onVoiceEnd(error: String?)
+        /** Klaviatura ichidagi xizmat ishlamadi — Google ovoz oynasiga o'tish kerak */
+        fun onVoiceFallback()
     }
 
     private var sr: SpeechRecognizer? = null
     private var lang = "uz-UZ"
     private var gotSpeech = false
+    /** Shu tinglash seansida kamida bitta natija keldi (xizmat ishlayapti) */
+    private var gotResult = false
+    /** Xizmat "tayyor" dedi (mikrofon ochildi) */
+    private var ready = false
+    private val handler = Handler(Looper.getMainLooper())
+    /** Ba'zi xizmatlar umuman javob bermaydi — 5 soniyada tayyor bo'lmasa, zaxira yo'lga o'tamiz */
+    private val watchdog = Runnable { if (active && !ready) fail() }
     var active = false
         private set
 
     fun hasPermission(): Boolean =
         ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    fun isAvailable(): Boolean = try {
-        SpeechRecognizer.isRecognitionAvailable(ctx)
-    } catch (_: Exception) {
-        false
-    }
+    /**
+     * Klaviaturaning o'zida yozish mumkinmi: faqat Google ilovasining nutq xizmati bo'lsa.
+     * Telefonning boshqa (oflayn) xizmatlari o'zbekchani inglizcha yozib yuboradi — unda Google oynasi ishlatiladi.
+     */
+    fun isAvailable(): Boolean = pickService() != null
 
     fun start(languageTag: String) {
         lang = languageTag
         active = true
+        gotResult = false
         listen()
     }
 
@@ -58,7 +70,7 @@ class VoiceInput(private val ctx: Context, private val listener: Listener) {
     private fun pickService(): ComponentName? = try {
         val list = ctx.packageManager.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0)
         val names = list.mapNotNull { it.serviceInfo }.map { ComponentName(it.packageName, it.name) }
-        names.firstOrNull { it.packageName == GOOGLE_APP } ?: names.firstOrNull { it.packageName.startsWith("com.google.") }
+        names.firstOrNull { it.packageName == GOOGLE_APP }
     } catch (_: Exception) {
         null
     }
@@ -76,13 +88,18 @@ class VoiceInput(private val ctx: Context, private val listener: Listener) {
             }
         }
         if (r == null) {
-            finish("Ovozni aniqlash xizmati topilmadi")
+            fail("Ovozni aniqlash xizmati topilmadi")
             return
         }
         sr = r
         gotSpeech = false
+        ready = false
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) = listener.onVoiceStatus("Gapiring…", 0f)
+            override fun onReadyForSpeech(params: Bundle?) {
+                ready = true
+                handler.removeCallbacks(watchdog)
+                listener.onVoiceStatus("Gapiring…", 0f)
+            }
             override fun onBeginningOfSpeech() {
                 gotSpeech = true
                 listener.onVoiceStatus("Tinglanmoqda…", 0.3f)
@@ -99,24 +116,26 @@ class VoiceInput(private val ctx: Context, private val listener: Listener) {
 
             override fun onError(error: Int) {
                 if (!active) return
+                handler.removeCallbacks(watchdog)
                 when (error) {
-                    // jimlik: gap aytilgandan keyin bo'lsa — oddiy tugash
+                    // jimlik: gap aytilgandan keyin bo'lsa — oddiy tugash.
+                    // Mikrofon ochilmasdan darhol kelgan "jimlik" — xizmat ishlamayapti degani
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                        finish(if (gotSpeech) "Tushunib boʻlmadi — qayta urinib koʻring" else null)
+                        if (!ready && !gotResult) fail()
+                        else finish(if (gotSpeech) "Tushunib boʻlmadi — qayta urinib koʻring" else null)
                     SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> finish("Internet yoʻq")
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> finish("Mikrofonga ruxsat yoʻq")
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> finish("Mikrofon band — keyinroq urinib koʻring")
-                    12, 13 -> finish("Bu til ovozli yozishda qoʻllanmaydi") // LANGUAGE_NOT_SUPPORTED / UNAVAILABLE
-                    else -> finish("Ovozli yozishda xato ($error)")
+                    // qolgan barcha xatolar (ruxsat, band, til, xizmat uzildi...) — Google ovoz oynasi yordam beradi
+                    else -> fail("Ovozli yozishda xato ($error)")
                 }
             }
 
             override fun onResults(results: Bundle?) {
                 if (!active) return
+                gotResult = true
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 if (!text.isNullOrBlank()) listener.onVoiceFinal(text)
-                // keyingi gapni tinglashda davom etamiz
-                if (active) listen()
+                // keyingi gapni tinglashda davom etamiz (xizmat callback'idan chiqib olgach)
+                handler.postDelayed({ if (active) listen() }, 60L)
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
@@ -140,17 +159,36 @@ class VoiceInput(private val ctx: Context, private val listener: Listener) {
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
         }
+        handler.removeCallbacks(watchdog)
+        handler.postDelayed(watchdog, 5000L)
         try {
             r.startListening(i)
         } catch (e: Exception) {
-            finish("Ovozli yozishni boshlab boʻlmadi")
+            fail("Ovozli yozishni boshlab boʻlmadi")
         }
+    }
+
+    /**
+     * Klaviatura ichidagi xizmat ishlamadi. Hali birorta natija bo'lmasa — Google ovoz oynasiga o'tamiz
+     * (u o'zbek tilini biladi va mikrofon ruxsatini o'zi hal qiladi), aks holda shunchaki tugatamiz.
+     */
+    private fun fail(error: String? = null) {
+        if (!active) return
+        if (gotResult) {
+            finish(error)
+            return
+        }
+        active = false
+        handler.removeCallbacks(watchdog)
+        destroyRecognizer()
+        listener.onVoiceFallback()
     }
 
     /** Foydalanuvchi ✕ bosdi yoki boshqa ishga o'tdi */
     fun stop() {
         if (!active) return
         active = false
+        handler.removeCallbacks(watchdog)
         try {
             sr?.cancel()
         } catch (_: Exception) {
@@ -161,6 +199,7 @@ class VoiceInput(private val ctx: Context, private val listener: Listener) {
     private fun finish(error: String?) {
         val was = active
         active = false
+        handler.removeCallbacks(watchdog)
         destroyRecognizer()
         if (was) listener.onVoiceEnd(error)
     }
@@ -175,7 +214,7 @@ class VoiceInput(private val ctx: Context, private val listener: Listener) {
     }
 
     companion object {
-        private const val GOOGLE_APP = "com.google.android.googlequicksearchbox"
+        const val GOOGLE_APP = "com.google.android.googlequicksearchbox"
 
         /** Ovozli yozish uchun tanlanadigan tillar: kod → (nutq tili, nom) */
         val choices: List<Pair<String, String>> = listOf(

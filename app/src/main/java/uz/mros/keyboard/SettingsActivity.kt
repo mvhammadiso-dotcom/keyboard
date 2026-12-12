@@ -294,11 +294,15 @@ class SettingsActivity : Activity() {
 
         // OVOZ VA TARJIMON
         val vt = section(col, "OVOZ VA TARJIMON",
-            "Ovozli yozish Google nutqni aniqlash xizmati orqali ishlaydi. Tarjimon klaviaturadagi 文A tugmasi bilan ochiladi.")
+            "“Klaviaturada” — matn gapirayotganda yoziladi (mikrofon ruxsati kerak). Ishlamasa, “Google oynasi” ni tanlang — " +
+                "u har qanday telefonda ishlaydi. Tarjimon klaviaturadagi 文A tugmasi bilan ochiladi.")
+        segmentRow(vt, gi(R.drawable.gi_mic), "Ovozli yozish usuli",
+            listOf("Klaviaturada", "Google oynasi"), prefs.voiceMode) { prefs.voiceMode = it }
+        separator(vt)
         val voiceRow = row(vt, gi(R.drawable.gi_voice), "Ovozli yozish tili", voiceLangText(), chevron())
         voiceRow.setOnClickListener { pickVoiceLang(subtitleOf(voiceRow)) }
         separator(vt)
-        val micRow = row(vt, gi(R.drawable.gi_mic), "Mikrofon ruxsati", micText(), chevron())
+        val micRow = row(vt, gi(R.drawable.gi_shield), "Mikrofon ruxsati", micText(), chevron())
         micSub = subtitleOf(micRow)
         micRow.setOnClickListener { askMicPermission(fromKeyboard = false) }
         separator(vt)

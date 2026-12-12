@@ -1557,20 +1557,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     }
 
     private fun startVoice() {
-        if (!voice.hasPermission()) {
-            // klaviatura o'zi ruxsat so'ray olmaydi — ilova oynasi so'raydi
-            toast("Mikrofonga ruxsat bering, keyin 🎤 ni qayta bosing")
-            val i = Intent(ime, SettingsActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra(Notifier.EXTRA_OPEN, SettingsActivity.OPEN_MIC)
-            try {
-                ime.startActivity(i)
-            } catch (_: Exception) {
-            }
-            return
-        }
-        if (!voice.isAvailable()) {
-            toast("Ovozli yozish uchun telefonda Google ilovasi kerak")
+        // Google ovoz oynasi: tanlangan bo'lsa, mikrofon ruxsati bo'lmasa yoki klaviatura ichida xizmat yo'q bo'lsa.
+        // (U Google ilovasining ruxsati bilan ishlaydi — bizdan ruxsat so'ramaydi.)
+        if (prefs.voiceMode == 1 || !voice.hasPermission() || !voice.isAvailable()) {
+            launchVoiceDialog()
             return
         }
         voiceStatusText = "Gapiring…"
@@ -1639,5 +1629,25 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     override fun onVoiceEnd(error: String?) {
         if (error != null) toast(error)
         if (panel == Panel.VOICE) showPanel(Panel.KEYS)
+    }
+
+    /** Klaviatura ichidagi nutq xizmati bu telefonda ishlamadi — Google ovoz oynasiga o'tamiz va eslab qolamiz */
+    override fun onVoiceFallback() {
+        if (panel == Panel.VOICE) showPanel(Panel.KEYS)
+        prefs.voiceMode = 1
+        toast("Google ovoz oynasi orqali yoziladi")
+        launchVoiceDialog()
+    }
+
+    private fun launchVoiceDialog() {
+        VoicePending.expect(lang == Lang.UZC)
+        val i = Intent(ime, VoiceActivity::class.java)
+            .putExtra(VoiceActivity.EXTRA_LANG, voiceTag())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+        try {
+            ime.startActivity(i)
+        } catch (_: Exception) {
+            toast("Ovozli yozishni ochib boʻlmadi")
+        }
     }
 }

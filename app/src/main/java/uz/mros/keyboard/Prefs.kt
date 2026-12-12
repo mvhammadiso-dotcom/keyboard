@@ -183,6 +183,11 @@ class Prefs(context: Context) {
         get() = b("clip_strip", true)
         set(v) = setB("clip_strip", v)
 
+    /** Ovozli yozish usuli: 0 = klaviaturaning o'zida, 1 = Google ovoz oynasi */
+    var voiceMode: Int
+        get() = i("voice_mode", 0)
+        set(v) = setI("voice_mode", v)
+
     // ---- tarjimon ----
     /** "auto" yoki til kodi */
     var translateFrom: String

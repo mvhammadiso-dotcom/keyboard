@@ -124,6 +124,8 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
             { p.vibrateStrength = it }, "vibrate"))
 
         items.add(Header("YOZISH"))
+        items.add(Segment("🎤", "Ovozli yozish", listOf("Klaviatura", "Google"), { p.voiceMode }, { true },
+            { p.voiceMode = it }, "voice"))
         items.add(Toggle("💡", "Soʻz takliflari", { p.suggestions }, { p.suggestions = it }, "suggest"))
         items.add(Toggle("🧠", "Soʻzlarni oʻrganish", { p.learnWords }, { p.learnWords = it }, "suggest"))
         items.add(Toggle("🅰️", "Avtomatik bosh harf", { p.autoCap }, { p.autoCap = it }, "typing"))
