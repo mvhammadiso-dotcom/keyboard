@@ -33,6 +33,12 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         fun onFunctionKey(key: Key)
         fun onBackspace(repeat: Boolean)
         fun onCursorMove(dir: Int)
+        /** Kursorni bir qator tepaga (-1) yoki pastga (1) */
+        fun onCursorLine(dir: Int)
+        /** Bo'shliqni bosib turganda — iOS kabi trackpad (aks holda tillar ro'yxati) */
+        val spaceTrackpad: Boolean
+        /** RGB effektlari (to'lqin, nafas, tarqalish) ishlasinmi — game rejimida yo'q */
+        val rgbEffectsAllowed: Boolean
         fun onKeyLongPress(key: Key)
         fun onTouchGlow(x: Float, y: Float)
         /** Bo'shliqni bosib turganda chiqadigan tillar ro'yxati (1 ta bo'lsa — bo'sh) */
@@ -132,6 +138,10 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
     /** RGB chirog'i: bosilgan vaqt va qo'yib yuborilgan vaqt (0 — hali bosib turilibdi) */
     private class Lit(val start: Long, var released: Long = 0L)
 
+    /** RGB "tarqalish": bosilgan tugmadan yoyiladigan rangli halqa */
+    private class Wave(val x: Float, val y: Float, val start: Long, val color: Int)
+    private val waves = ArrayList<Wave>()
+
     private val springs = HashMap<Key, Spring>()
     private val ripples = ArrayList<Ripple>()
     private val lit = HashMap<Key, Lit>()
@@ -139,9 +149,26 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
     private var lastFrame = 0L
     private val clipPath = Path()
 
+    /** Trackpad rejimi: tugmalardagi harflar ko'rinmaydi (iOS kabi) */
+    private var trackpadOn = false
+
+    private fun setTrackpad(on: Boolean) {
+        if (trackpadOn == on) return
+        trackpadOn = on
+        invalidate()
+    }
+
     private fun pressVisual(k: Key, x: Float, y: Float) {
         pressedKeys.add(k)
-        if (host.glass.rgb && k.type != KeyType.SPACER) lit[k] = Lit(SystemClock.uptimeMillis())
+        val g0 = host.glass
+        if (g0.rgb && k.type != KeyType.SPACER) {
+            val now = SystemClock.uptimeMillis()
+            lit[k] = Lit(now)
+            if (g0.rgbMode == 3 && host.rgbEffectsAllowed) {
+                waves.add(Wave(k.rect.centerX(), k.rect.centerY(), now, g0.rgbColorAt(k.rect.centerX())))
+                if (waves.size > 6) waves.removeAt(0)
+            }
+        }
         if (host.liquidEffects) {
             val s = springs.getOrPut(k) { Spring() }
             val previewed = showPreviews && k.type == KeyType.CHAR && layout?.kind?.isPad != true
@@ -236,6 +263,12 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         }
         ripples.removeAll { now - it.start > RIPPLE_MS }
         if (ripples.isNotEmpty()) animating = true
+        val animRims = g.rgbAnimated && host.rgbEffectsAllowed
+        g.setRgbFrame(now, animRims)
+        if (waves.isNotEmpty()) {
+            waves.removeAll { now - it.start > WAVE_MS }
+            if (waves.isNotEmpty()) animating = true
+        }
         if (lit.isNotEmpty()) {
             val li = lit.entries.iterator()
             while (li.hasNext()) {
@@ -246,7 +279,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         }
 
         // 1) o'zgarmaydigan tugma fonlari — tayyor rasmdan (harakatdagi tugmalar joyi kesib qo'yiladi)
-        ensureKeyCache(L, g)
+        ensureKeyCache(L, g, animRims)
         animatedKeys.clear()
         animatedKeys.addAll(pressedKeys)
         animatedKeys.addAll(springs.keys)
@@ -267,8 +300,10 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         for (k in L.allKeys) {
             if (k.type == KeyType.SPACER) continue
             if (k !in animatedKeys) {
-                if (cache == null || !isCached(k)) g.drawGlass(c, k.rect, keyRadius, fillFor(k), 0f)
-                drawLabel(c, k, g)
+                if (cache == null || !isCached(k)) g.drawGlass(c, k.rect, keyRadius, fillFor(k), 0f, rgbRim = !animRims)
+                if (animRims) g.drawRgbRim(c, k.rect, keyRadius)
+                if (waves.isNotEmpty()) drawWaveLight(c, g, k, now)
+                if (!trackpadOn) drawLabel(c, k, g)
                 continue
             }
             val pressed = if (k in pressedKeys) 1f else 0f
@@ -279,7 +314,8 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
                 // jele: eniga ko'proq, bo'yiga kamroq cho'ziladi
                 c.scale(s, 1f + (s - 1f) * 0.55f, k.rect.centerX(), k.rect.centerY())
             }
-            g.drawGlass(c, k.rect, keyRadius, fillFor(k), pressed)
+            g.drawGlass(c, k.rect, keyRadius, fillFor(k), pressed, rgbRim = !animRims)
+            if (animRims) g.drawRgbRim(c, k.rect, keyRadius)
             for (r in ripples) {
                 if (r.key !== k) continue
                 val t = (now - r.start) / RIPPLE_MS.toFloat()
@@ -287,16 +323,42 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
                 clipPath.addRoundRect(k.rect, keyRadius, keyRadius, Path.Direction.CW)
                 drawWaterDrop(c, g, clipPath, r.x, r.y, k.rect.height(), t)
             }
+            if (waves.isNotEmpty()) drawWaveLight(c, g, k, now)
             lit[k]?.let { drawLight(c, g, k, it, now) }
             // balon ochiq bo'lsa, tugma ostidagi harfni chizmaymiz (iOS kabi)
-            if (!(k === previewKey && popup == null)) drawLabel(c, k, g)
+            if (!(k === previewKey && popup == null) && !trackpadOn) drawLabel(c, k, g)
             if (scaled) c.restore()
         }
         if (animating) {
             postInvalidateOnAnimation()
         } else {
             lastFrame = 0L
+            // to'lqin / nafas: ~30 kadr/s yetarli (batareya tejaladi)
+            if (animRims) postInvalidateDelayed(33L)
         }
+    }
+
+    /** RGB "tarqalish": halqa yetib kelgan tugma qisqa yonadi, rang masofaga qarab kamalak bo'ylab o'zgaradi */
+    private fun drawWaveLight(c: Canvas, g: GlassTheme, k: Key, now: Long) {
+        if (k.type == KeyType.SPACER) return
+        var best = 0f
+        var bestColor = 0
+        var bestD = 0f
+        val band = dp(34f)
+        for (w in waves) {
+            val el = (now - w.start).toFloat()
+            val ringR = el * dp(0.75f)
+            val d = hypot(k.rect.centerX() - w.x, k.rect.centerY() - w.y)
+            if (d < dp(6f)) continue   // bosilgan tugmaning o'zi — o'z chirog'i bor
+            val i = (1f - abs(d - ringR) / band).coerceIn(0f, 1f) * (1f - el / WAVE_MS)
+            if (i > best) {
+                best = i
+                bestColor = w.color
+                bestD = d
+            }
+        }
+        if (best < 0.04f) return
+        g.drawKeyLight(c, k.rect, keyRadius, g.hueShift(bestColor, bestD / density * 0.45f), best * 0.75f)
     }
 
     /**
@@ -326,19 +388,23 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
     /** Shift va Enter holatiga qarab rangi o'zgaradi — ular keshga kirmaydi */
     private fun isCached(k: Key) = k.type != KeyType.SHIFT && k.type != KeyType.ENTER && k.type != KeyType.SPACER
 
-    private fun ensureKeyCache(L: KeyboardLayout, g: GlassTheme) {
+    /** Keshdagi tugmalar qirrasiz chizilganmi (RGB to'lqin/nafas — qirra har kadrda) */
+    private var cacheNoRim = false
+
+    private fun ensureKeyCache(L: KeyboardLayout, g: GlassTheme, noRim: Boolean) {
         val w = width
         val h = height
         if (w <= 0 || h <= 0) return
         val old = keyCache
-        if (cacheValid && cacheGlass === g && old != null && old.width == w && old.height == h) return
+        if (cacheValid && cacheGlass === g && cacheNoRim == noRim && old != null && old.width == w && old.height == h) return
         try {
             // har safar yangi rasm: eskisini chizish oqimi (RenderThread) hali ishlatayotgan bo'lishi mumkin
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val bc = Canvas(bmp)
-            for (k in L.allKeys) if (isCached(k)) g.drawGlass(bc, k.rect, keyRadius, fillFor(k), 0f)
+            for (k in L.allKeys) if (isCached(k)) g.drawGlass(bc, k.rect, keyRadius, fillFor(k), 0f, rgbRim = !noRim)
             keyCache = bmp
             cacheGlass = g
+            cacheNoRim = noRim
             cacheValid = true
         } catch (_: OutOfMemoryError) {
             keyCache = null
@@ -687,6 +753,11 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         var downX = 0f
         var downY = 0f
         var lastX = 0f
+        var lastY = 0f
+        var curX = 0f
+        var curY = 0f
+        /** Bo'shliq bosib turilgan — klaviatura trackpad bo'ldi */
+        var trackpad = false
         var consumed = false
         var popupActive = false
         var cursorMode = false
@@ -754,6 +825,9 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
                 p.downX = x
                 p.downY = y
                 p.lastX = x
+                p.lastY = y
+                p.curX = x
+                p.curY = y
                 p.key = findKey(x, y)
                 ptrs[id] = p
                 p.key?.let { onPress(p, it, x, y) }
@@ -793,6 +867,8 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
     }
 
     private fun onMove(p: Ptr, x: Float, y: Float) {
+        p.curX = x
+        p.curY = y
         val k = p.key ?: return
         if (p.consumed) return
         if (p.popupActive) {
@@ -805,14 +881,23 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
                     p.cursorMode = true
                     removeCallbacks(p.longPress)
                     p.lastX = x
+                    p.lastY = y
                 }
                 if (p.cursorMode) {
-                    val step = dp(10f)
+                    // o'ngga / chapga — belgi, tepaga / pastga — qator (iOS kabi)
+                    val step = if (p.trackpad) dp(8f) else dp(10f)
                     while (x - p.lastX >= step) {
                         host.onCursorMove(1); p.lastX += step
                     }
                     while (p.lastX - x >= step) {
                         host.onCursorMove(-1); p.lastX -= step
+                    }
+                    val vStep = if (p.trackpad) dp(24f) else dp(32f)
+                    while (y - p.lastY >= vStep) {
+                        host.onCursorLine(1); p.lastY += vStep
+                    }
+                    while (p.lastY - y >= vStep) {
+                        host.onCursorLine(-1); p.lastY -= vStep
                     }
                 }
             }
@@ -841,6 +926,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         removeCallbacks(p.repeat)
         val k = p.key
         releaseVisual(k)
+        if (p.trackpad) setTrackpad(false)
         if (p.popupActive) {
             p.popupActive = false
             val pp = closePopup()
@@ -876,7 +962,15 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
             }
             KeyType.SPACE -> if (!p.cursorMode) {
                 val langs = host.languageItems()
-                if (langs.size > 1) {
+                if (host.spaceTrackpad) {
+                    // iOS kabi: harflar yo'qoladi, barmoq qayerga sursa — kursor o'sha tomonga
+                    p.cursorMode = true
+                    p.trackpad = true
+                    p.lastX = p.curX
+                    p.lastY = p.curY
+                    host.onKeyFeedback(k)
+                    setTrackpad(true)
+                } else if (langs.size > 1) {
                     p.popupActive = true
                     openPopup(k, listOf(langs + "⌨"), true, host.currentLanguageIndex())
                     host.onKeyFeedback(k)
@@ -903,6 +997,8 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         ptrs.clear()
         pressedKeys.clear()
         lit.clear()
+        waves.clear()
+        setTrackpad(false)
         if (popup != null) closePopup()
         hidePreview()
     }
@@ -920,6 +1016,8 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         private const val LIGHT_HOLD_MS = 180L
         /** RGB: qo'yib yuborilgach chiroq so'nish vaqti */
         private const val LIGHT_FADE_MS = 420L
+        /** RGB "tarqalish" halqasi davomiyligi */
+        private const val WAVE_MS = 900L
         private const val LONG_PRESS_MS = 420L
         const val ROW_BREAK = "\n"
     }

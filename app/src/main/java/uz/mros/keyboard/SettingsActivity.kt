@@ -351,18 +351,29 @@ class SettingsActivity : Activity() {
                 } else true
             }) { prefs.emojiStyle = it }
         separator(look)
+        segmentRow(look, gi(R.drawable.gi_emoji), "Emoji teri rangi (hammasiga)",
+            listOf("✋", "✋🏻", "✋🏼", "✋🏽", "✋🏾", "✋🏿"), prefs.defaultTone) {
+            prefs.setAllTones(it)
+        }
+        separator(look)
         switchRow(look, gi(R.drawable.gi_blur), "Orqa fonni xiralashtirish",
             "Tajriba: Android 12+ va telefon qoʻllasa", prefs.blur) { prefs.blur = it }
 
         // MAVZULAR
         val themesSec = section(col, "MAVZULAR",
             "Tayyor mavzular: gradient fon, shisha tugmalar va oʻz rangi. “Standart” — yuqoridagi Avto / Yorugʻ / Qorongʻi sozlamasiga qarab. " +
-                "RGB — tugmalar atrofida kamalak nur (har qanday mavzu bilan): bosilgan tugma oʻz rangida yonadi, bosib turilsa geymer klaviaturasi kabi rang almashadi.")
+                "RGB — tugmalar atrofida kamalak nur (har qanday mavzu bilan): bosilgan tugma oʻz rangida yonadi, bosib turilsa geymer klaviaturasi kabi rang almashadi. " +
+                "Effektlar: Toʻlqin — ranglar tugmalar boʻylab oqadi, Nafas — sekin yonib-oʻchadi, Tarqalish — bosilgan tugmadan rangli halqa yoyiladi. " +
+                "Toʻlqin va Nafas batareyani biroz koʻproq sarflaydi; game rejimida effektlar toʻxtaydi.")
         buildThemeGallery(themesSec)
         separator(themesSec)
         switchRow(themesSec, gi(R.drawable.gi_rgb), "RGB tugmalar", "Kamalak qirralar; bosilganda tugma oʻz rangida yonadi, bosib turilsa rang almashadi", prefs.rgbKeys) {
             prefs.rgbKeys = it
             themePreviews.forEach { v -> v.invalidate() }
+        }
+        separator(themesSec)
+        segmentRow(themesSec, gi(R.drawable.gi_rgb), "RGB effekti", listOf("Statik", "Toʻlqin", "Nafas", "Tarqalish"), prefs.rgbMode) {
+            prefs.rgbMode = it
         }
 
         // CHIROYLI SHRIFT
@@ -425,18 +436,26 @@ class SettingsActivity : Activity() {
 
         // YOZISH
         val typing = section(col, "YOZISH", "Nuqtani bosib turing — .com .uz .ru mail.ru @gmail.com kabi domenlar chiqadi. " +
-            "Yuqoridagi ⌶ tugmasi — matn tahrirlash paneli: belgilash, nusxa, kesish, qoʻyish, bekor qilish.")
+            "Yuqoridagi ⌶ tugmasi — matn tahrirlash paneli: belgilash, nusxa, kesish, qoʻyish, bekor qilish. " +
+                "Boʻshliqni bosib turing — iOS kabi trackpad: barmoqni oʻngga, chapga, tepaga, pastga surib kursorni yuring.")
         switchRow(typing, gi(R.drawable.gi_autocap), "Avtomatik bosh harf", null, prefs.autoCap) { prefs.autoCap = it }
         separator(typing)
         switchRow(typing, gi(R.drawable.gi_space), "Ikki boʻshliq = nuqta", null, prefs.doubleSpacePeriod) { prefs.doubleSpacePeriod = it }
         separator(typing)
         switchRow(typing, gi(R.drawable.gi_bulb), "Soʻz takliflari", null, prefs.suggestions) { prefs.suggestions = it }
         separator(typing)
+        switchRow(typing, gi(R.drawable.gi_emoji), "Emoji takliflari",
+            "Soʻz yozilganda yonida emoji chiqadi: salom → 👋, yurak → ❤️", prefs.emojiSuggest) { prefs.emojiSuggest = it }
+        separator(typing)
         switchRow(typing, gi(R.drawable.gi_brain), "Soʻzlarni oʻrganish",
             "Siz yozgan soʻzlar takliflarga qoʻshiladi", prefs.learnWords) { prefs.learnWords = it }
         separator(typing)
         segmentRow(typing, gi(R.drawable.gi_quote), "Tutuq belgisi", listOf("oʻ gʻ", "o' g'"), prefs.apostropheStyle) {
             prefs.apostropheStyle = it
+        }
+        separator(typing)
+        segmentRow(typing, gi(R.drawable.gi_space), "Boʻshliqni bosib turish", listOf("Kursor (iOS)", "Tillar"), prefs.spaceLongPress) {
+            prefs.spaceLongPress = it
         }
         separator(typing)
         switchRow(typing, gi(R.drawable.gi_calc), "Kalkulyator",
@@ -463,6 +482,11 @@ class SettingsActivity : Activity() {
         separator(feel)
         sliderRow(feel, gi(R.drawable.gi_tune), "Ovoz balandligi",
             10, 100, prefs.soundVolume, "%") { prefs.soundVolume = it }
+
+        // OVOZ TURI
+        val packs = section(col, "TUGMA OVOZI TURI", "Mexanik klaviatura, yozuv mashinkasi va boshqa ovozlar. Bosing — eshitib koʻring. " +
+            "Ovozlar ilovaning oʻzida yaratiladi, internet kerak emas.")
+        buildSoundPacks(packs)
 
         // SINOV
         val test = section(col, "SINAB KOʻRING", null)
@@ -1151,6 +1175,79 @@ class SettingsActivity : Activity() {
         }
     }
 
+    // ======================= tugma ovozlari =======================
+
+    private val previewThread by lazy { android.os.HandlerThread("mros-sound-preview").also { it.start() } }
+    private val previewHandler by lazy { android.os.Handler(previewThread.looper) }
+    private var previewSounds: KeySounds? = null
+
+    override fun onDestroy() {
+        super.onDestroy()
+        val s = previewSounds ?: return
+        previewSounds = null
+        previewHandler.removeCallbacksAndMessages(null)
+        previewHandler.post {
+            s.release()
+            previewThread.quitSafely()
+        }
+    }
+
+    private fun buildSoundPacks(card: LinearLayout) {
+        val checks = ArrayList<TextView>()
+        val icons = arrayOf("📱", "⌨️", "🔘", "🔔", "🫧")
+        val colors = intArrayOf(cIndigo, cOrange, cIndigo, cOrange, cIndigo)
+        KeySynth.NAMES.forEachIndexed { i, name ->
+            if (i > 0) separator(card)
+            val check = TextView(this).apply {
+                text = "✓"
+                textSize = 19f
+                setTextColor(accent)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                visibility = if (prefs.soundPack == i) View.VISIBLE else View.INVISIBLE
+            }
+            checks.add(check)
+            val icon = tile(colors[i]) { c, x, y, sz, p ->
+                p.textSize = sz * 0.6f
+                p.style = Paint.Style.FILL
+                c.drawText(icons[i], x, y - (p.descent() + p.ascent()) / 2f, p)
+            }
+            val r = row(card, icon, name, KeySynth.SUBTITLES[i], check)
+            searchIndex[r] = "ovoz tovush mexanik klaviatura yozuv mashinkasi sound $name"
+            r.setOnClickListener {
+                prefs.soundPack = i
+                if (!prefs.sound) prefs.sound = true
+                checks.forEachIndexed { j, cv -> cv.visibility = if (j == i) View.VISIBLE else View.INVISIBLE }
+                previewPack(i)
+            }
+        }
+    }
+
+    /** Tanlangan ovozni eshittirish: bir nechta harf, bo'shliq va Enter */
+    private fun previewPack(pack: Int) {
+        val vol = prefs.soundVolume.coerceIn(10, 100) / 100f
+        val seq = arrayOf(KeyType.CHAR, KeyType.CHAR, KeyType.CHAR, KeyType.SPACE, KeyType.CHAR, KeyType.CHAR, KeyType.ENTER)
+        previewHandler.removeCallbacksAndMessages(null)
+        previewHandler.post {
+            if (pack > 0) {
+                val s = previewSounds ?: KeySounds(this).also { previewSounds = it }
+                s.prepare(pack)
+            }
+        }
+        val audio = getSystemService(android.media.AudioManager::class.java)
+        seq.forEachIndexed { n, t ->
+            previewHandler.postDelayed({
+                if (pack > 0) previewSounds?.play(pack, t, vol)
+                else audio?.playSoundEffect(
+                    when (t) {
+                        KeyType.SPACE -> android.media.AudioManager.FX_KEYPRESS_SPACEBAR
+                        KeyType.ENTER -> android.media.AudioManager.FX_KEYPRESS_RETURN
+                        else -> android.media.AudioManager.FX_KEYPRESS_STANDARD
+                    }, vol
+                )
+            }, 180L + n * 125L)
+        }
+    }
+
     // ======================= zaxira nusxa =======================
 
     private fun makeBackup(uri: Uri) {
@@ -1408,9 +1505,10 @@ class SettingsActivity : Activity() {
         guideTip(box, cBlue, { c, x, y, s, p -> Icons.keyboard(c, x, y, s, p) }, "Yoqish",
             "Sozlamalar tepasidagi “1. Yoqish” va “2. Tanlash” tugmalari.")
         guideTip(box, cIndigo, { c, x, y, s, p -> Icons.globe(c, x, y, s, p) }, "Tilni almashtirish",
-            "Boʻsh joyni bosib turing yoki yuqoridagi 🌐 UZ belgisini bosing.")
+            "Yuqoridagi 🌐 UZ belgisini bosing. (Sozlamalarda “Boʻshliqni bosib turish → Tillar” tanlansa — boʻsh joyni bosib turib ham.)")
         guideTip(box, cTeal, { c, x, y, s, p -> Icons.arrowRight(c, x, y, s, p) }, "Kursorni siljitish",
-            "Boʻsh joy ustida barmoqni chapga-oʻngga suring.")
+            "Boʻsh joy ustida barmoqni chapga-oʻngga suring. Yoki boʻsh joyni bosib turing — iOS kabi trackpad: harflar yoʻqoladi, " +
+                "barmoqni oʻngga, chapga, tepaga, pastga surib kursorni yuring.")
         guideTip(box, cPurple, { c, x, y, s, p ->
             p.textSize = s * 0.62f; p.style = Paint.Style.FILL
             c.drawText("oʻ", x, y - (p.descent() + p.ascent()) / 2f, p)
@@ -1507,13 +1605,11 @@ class SettingsActivity : Activity() {
         private const val REQ_RESTORE = 76
         /** Klaviaturadan: mikrofon ruxsatini so'rash */
         const val OPEN_MIC = "mic"
-        private const val WHATS_NEW = "• Matn tahrirlash paneli: belgilash, nusxa, kesish, qoʻyish, bekor qilish\n" +
-            "• Bir qoʻlda yozish: klaviatura chapga yoki oʻngga suriladi\n" +
-            "• Inkognito: soʻz oʻrganmaydi, buferga saqlamaydi (maxfiy oynada — avtomatik)\n" +
-            "• Chiroyli shriftlar: 𝐐𝐚𝐥𝐢𝐧, 𝓗𝓪𝓽𝓽𝓸𝓽, 𝕀𝕜𝕜𝕚 𝕔𝕙𝕚𝕫𝕚𝕢𝕝𝕚, Ⓓⓞⓘⓡⓐ va boshqalar\n" +
-            "• Kaomoji paneli: (◕‿◕) ʕ•ᴥ•ʔ ¯\\_(ツ)_/¯\n" +
-            "• 13 ta tayyor mavzu (gradient) va RGB tugmalar — bosilganda oʻz rangida yonadi\n" +
-            "• Kalkulyator: 4+7= yozing — javob oʻzi yoziladi (4+7=11)\n" +
-            "• Zaxira nusxa: sozlamalar va soʻzlarni yangi telefonga koʻchirish"
+        private const val WHATS_NEW = "• Boʻshliqni bosib turing — iOS kabi trackpad: kursor oʻngga, chapga, tepaga, pastga\n" +
+            "• Mexanik klaviatura ovozlari: Blue switch, Thock, yozuv mashinkasi, pufakcha\n" +
+            "• RGB effektlari: Toʻlqin, Nafas, Tarqalish\n" +
+            "• Emoji takliflari: salom → 👋, yurak → ❤️\n" +
+            "• Emoji teri rangi — hamma emojilar uchun bir marta tanlang\n" +
+            "• Matn tahrirlash tugmasi endi doim koʻrinadi, ☰ menyuda ham bor"
     }
 }

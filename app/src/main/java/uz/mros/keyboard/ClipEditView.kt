@@ -102,6 +102,19 @@ class ClipEditView(context: Context, private val host: Host) : View(context) {
         invalidate()
     }
 
+    /** Kursorni bir qator tepaga / pastga (trackpad) */
+    fun moveCursorLine(dir: Int) {
+        if (width <= 0) return
+        val l = buildLayout()
+        val c = cursor.coerceIn(0, text.length)
+        val target = l.getLineForOffset(c) + dir
+        if (target < 0 || target >= l.lineCount) return
+        cursor = l.getOffsetForHorizontal(target, l.getPrimaryHorizontal(c)).coerceIn(0, text.length)
+        keepCursorVisible = true
+        blinkFrom = SystemClock.uptimeMillis()
+        invalidate()
+    }
+
     private fun changed() {
         layout = null
         keepCursorVisible = true

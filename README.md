@@ -27,6 +27,10 @@ Android uchun Gboard'ga o'xshash klaviatura — **Liquid Glass** (shisha) dizayn
 - **Bir qo'lda yozish** (chap / o'ng), **inkognito** (maxfiy oynada avtomatik)
 - **Chiroyli shriftlar** (𝐐𝐚𝐥𝐢𝐧, 𝓗𝓪𝓽𝓽𝓸𝓽, 𝕀𝕜𝕜𝕚 𝕔𝕙𝕚𝕫𝕚𝕢𝕝𝕚, Ⓓⓞⓘⓡⓐ ...) va **kaomoji paneli**
 - **Zaxira nusxa**: sozlamalar, o'rganilgan so'zlar, bufer va fon rasmini faylga saqlash / tiklash
+- **iOS kabi trackpad**: bo'shliqni bosib turib kursorni o'ngga, chapga, tepaga, pastga surish
+- **Mexanik klaviatura ovozlari** (Blue switch, Thock, yozuv mashinkasi, pufakcha) — ilovaning o'zida sintez qilinadi
+- **RGB effektlari**: To'lqin, Nafas, Tarqalish
+- **Emoji takliflari** (salom → 👋) va hamma emojilar uchun **teri rangi**
 
 ## GitHub orqali APK yig'ish
 Har bir `push` dan keyin **Actions** avtomatik APK yig'adi va **Releases** bo'limiga joylaydi.

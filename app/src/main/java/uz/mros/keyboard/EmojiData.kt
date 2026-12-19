@@ -111,6 +111,7 @@ object EmojiData {
             categories = cats
             all = cats.flatten()
             lookup = map
+            kwIndex = null
             loadedFontKey = key
             ready = true
             main.post {
@@ -118,6 +119,24 @@ object EmojiData {
                 ls.forEach { it() }
             }
         }.start()
+    }
+
+    @Volatile
+    private var kwIndex: Map<String, List<EmojiItem>>? = null
+
+    /** Kalit so'zi aynan [word] bo'lgan emoji'lar (bayroqlarsiz), tartib — ro'yxatdagidek */
+    fun byKeyword(word: String, limit: Int): List<String> {
+        if (!ready) return emptyList()
+        val idx = kwIndex ?: synchronized(this) {
+            kwIndex ?: HashMap<String, MutableList<EmojiItem>>().also { m ->
+                for (item in all) {
+                    if (item.category == 7) continue
+                    for (k in item.keywords) m.getOrPut(k) { ArrayList(2) }.add(item)
+                }
+                kwIndex = m
+            }
+        }
+        return idx[word]?.take(limit)?.map { it.base } ?: emptyList()
     }
 
     fun itemFor(emoji: String): EmojiItem? = lookup[emoji] ?: lookup[emoji.replace("️", "")]

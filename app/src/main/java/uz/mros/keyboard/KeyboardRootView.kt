@@ -700,11 +700,12 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         bgDim = prefs.bgDim
         val preset = Themes.byId(prefs.themePreset)
         val rgb = prefs.rgbKeys
-        val key = "$dark|${prefs.blur}|$bgStamp|$bgBlur|$bgDim|$floatingOn|${preset?.id}|$rgb"
+        val rgbMode = prefs.rgbMode
+        val key = "$dark|${prefs.blur}|$bgStamp|$bgBlur|$bgDim|$floatingOn|${preset?.id}|$rgb|$rgbMode"
         if (!force && key == appliedThemeKey) return
         appliedThemeKey = key
         glass = GlassTheme(dark, density, photo = bgStamp != 0L, preset = preset, rgb = rgb,
-            rgbSpan = resources.displayMetrics.widthPixels.toFloat())
+            rgbSpan = resources.displayMetrics.widthPixels.toFloat(), rgbMode = rgbMode)
         blurActive = ime.applyWindowStyle(glass, prefs.blur && !floatingOn, floatingOn)
         invalidateAll()
     }
@@ -1118,6 +1119,34 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         updateSuggestions()
     }
 
+    override val spaceTrackpad: Boolean get() = prefs.spaceLongPress == 0
+
+    // game rejimida RGB effektlari to'xtaydi — har bir kadr o'yinga qoladi
+    override val rgbEffectsAllowed: Boolean get() = !gameActive
+
+    override fun onCursorLine(dir: Int) {
+        if (panel == Panel.CLIP_EDIT) {
+            clipEditView.moveCursorLine(dir)
+            return
+        }
+        if (panel == Panel.EMOJI_SEARCH || panel == Panel.TRANSLATE) return
+        // bir qatorli maydonda tepa/past yo'q (iOS kabi)
+        val multi = ((editorInfo?.inputType ?: 0) and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+        if (!multi) return
+        val ic = ic() ?: return
+        // matn chekkasida — fokus boshqa maydonga o'tib ketmasin
+        val edge = try {
+            if (dir < 0) ic.getTextBeforeCursor(1, 0).isNullOrEmpty() else ic.getTextAfterCursor(1, 0).isNullOrEmpty()
+        } catch (_: Exception) { true }
+        if (edge) return
+        markEdit()
+        autoSpaced = false
+        calcUndo = null
+        ime.sendDownUpKeyEvents(if (dir < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN)
+        cReset()
+        updateSuggestions()
+    }
+
     override fun onKeyLongPress(key: Key) {
         if (key.type == KeyType.EMOJI) {
             // stiker (emoji) tugmasini bosib turish — sozlamalar menyusi
@@ -1374,7 +1403,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             return
         }
         val list = ime.suggest.suggest(lang, word, prefs.apostropheStyle == 0)
-        toolbar.setSuggestions(word, list)
+        val emojis = if (prefs.emojiSuggest) EmojiSuggest.forWord(lang, word, prefs::toneFor) else emptyList()
+        toolbar.setSuggestions(word, list, emojis)
     }
 
     private fun nextLanguage() {
@@ -1571,6 +1601,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 rebuildLayout()
             }
             "floating" -> setFloating(prefs.floating)
+            "edit" -> showPanel(Panel.EDIT)
             "onehand" -> setOneHand(prefs.oneHand)
             "incognito", "fancy" -> {
                 editorInfo?.let { applyFieldType(it) }
@@ -1734,6 +1765,30 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         ic.commitText(emoji, 1)
         cCommit(emoji)
         autoSpaced = false
+        addRecentEmoji(emoji)
+    }
+
+    override val emoji3d: Boolean get() = prefs.emojiStyle == 0
+
+    /** Taklif qatoridagi emoji: so'z qoladi, keyin emoji — "salom 👋 " */
+    override fun onEmojiSuggestion(emoji: String) {
+        if (emoji.isEmpty()) return
+        val ic = ic() ?: return
+        ime.feedback.key(KeyType.CHAR)
+        markEdit()
+        val word = currentWord(textBefore(ic))
+        if (word.isNotEmpty() && learningAllowed) ime.suggest.learn(lang, word)
+        val t = (if (word.isNotEmpty()) " " else "") + emoji + " "
+        ic.commitText(t, 1)
+        cCommit(t)
+        autoSpaced = true
+        lastSpaceTime = 0L
+        calcUndo = null
+        addRecentEmoji(emoji)
+        afterSeparator()
+    }
+
+    private fun addRecentEmoji(emoji: String) {
         if (incognitoActive) return
         val recents = ArrayList<String>()
         recents.add(emoji)

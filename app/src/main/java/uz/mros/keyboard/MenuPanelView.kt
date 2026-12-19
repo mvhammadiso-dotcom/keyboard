@@ -95,6 +95,10 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
     fun rebuild() {
         val p = host.prefs
         items.clear()
+        items.add(Header("TEZKOR"))
+        items.add(Action("✂️", "Matn tahrirlash", "Belgilash, nusxa, kesish, qoʻyish, strelkalar") {
+            host.onMenuChanged("edit")
+        })
         items.add(Header("REJIMLAR"))
         items.add(Toggle("🪟", "Suzuvchi klaviatura", { p.floating }, { p.floating = it }, "floating"))
         items.add(Segment("🎮", "Game rejimi", listOf("Avto", "Doim", "Oʻchiq"), { p.gameMode }, { true },
@@ -108,7 +112,11 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
         items.add(Toggle("🕶️", "Inkognito", { p.incognito }, { p.incognito = it }, "incognito"))
         items.add(Header("MAVZULAR"))
         items.add(Swatches(listOf("") + Themes.all.map { it.id }))
-        items.add(Toggle("🌈", "RGB tugmalar", { p.rgbKeys }, { p.rgbKeys = it }, "theme"))
+        items.add(Toggle("🌈", "RGB tugmalar", { p.rgbKeys }, { p.rgbKeys = it; rebuild() }, "theme"))
+        if (p.rgbKeys) {
+            items.add(Segment("💫", "RGB effekti", listOf("Statik", "Toʻlqin", "Nafas", "Tarqalish"), { p.rgbMode }, { true },
+                { p.rgbMode = it }, "theme"))
+        }
         items.add(Header("KOʻRINISH"))
         if (p.themePreset.isEmpty()) {
             items.add(Segment("🎨", "Mavzu", listOf("Tizim", "Oq", "Qora"), { p.theme }, { true }, { p.theme = it }, "theme"))
@@ -124,6 +132,9 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
                 false
             } else true
         }, { p.emojiStyle = it }, "emoji"))
+        items.add(Segment("✋", "Teri rangi", listOf("✋", "✋🏻", "✋🏼", "✋🏽", "✋🏾", "✋🏿"), { p.defaultTone }, { true },
+            { p.setAllTones(it) }, "emoji"))
+        items.add(Toggle("💡", "Emoji takliflari", { p.emojiSuggest }, { p.emojiSuggest = it }, "suggest"))
         items.add(Toggle("✨", "Suyuq effektlar", { p.liquidEffects }, { p.liquidEffects = it }, "liquid"))
         items.add(Toggle("🔠", "Tugma baloni", { p.keyPopup }, { p.keyPopup = it }, "popup"))
         items.add(Toggle("🔢", "Raqamlar qatori", { p.numberRow }, { p.numberRow = it }, "size"))
@@ -136,6 +147,12 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
 
         items.add(Header("TOVUSH VA TEBRANISH"))
         items.add(Toggle("🔊", "Tugma ovozi", { p.sound }, { p.sound = it }, "sound"))
+        items.add(Action("⌨️", "Ovoz turi", KeySynth.NAMES[p.soundPack.coerceIn(0, KeySynth.NAMES.size - 1)] + "  ·  bosing — keyingisi") {
+            p.soundPack = (p.soundPack + 1) % KeySynth.NAMES.size
+            if (!p.sound) p.sound = true
+            host.onMenuChanged("sound")
+            rebuild()
+        })
         items.add(Stepper("🔉", "Ovoz balandligi", { p.soundVolume }, { p.soundVolume = it }, 10, 100, 10, "%", "sound"))
         items.add(Toggle("📳", "Tugma tebranishi", { p.vibrate }, { p.vibrate = it }, "vibrate"))
         items.add(Segment("💪", "Kuchi", listOf("Yengil", "Oʻrta", "Kuchli"), { p.vibrateStrength }, { true },

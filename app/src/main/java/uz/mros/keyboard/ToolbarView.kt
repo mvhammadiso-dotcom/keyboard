@@ -37,6 +37,10 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
         val oneHandMode: Int
         fun onToolbarAction(action: Int)
         fun onSuggestionPicked(text: String, isTyped: Boolean)
+        /** Taklif qatoridagi emoji bosildi (salom → 👋) */
+        fun onEmojiSuggestion(emoji: String)
+        /** Emoji 3D (Noto) rasmlarda chizilsinmi */
+        val emoji3d: Boolean
     }
 
     companion object {
@@ -57,6 +61,7 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
         const val ACTION_GAME = 15
         const val ACTION_FLOAT = 16
         const val ACTION_EDIT = 17
+        const val ACTION_EMOJI_SUGGEST = 20
         const val ACTION_ONEHAND = 18
         const val ACTION_INCOGNITO = 19
     }
@@ -74,13 +79,19 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
 
     private var typed: String? = null
     private var suggestions: List<String> = emptyList()
+    private var emojis: List<String> = emptyList()
 
-    fun setSuggestions(typedWord: String?, list: List<String>) {
-        if (typedWord == typed && list == suggestions) return
+    fun setSuggestions(typedWord: String?, list: List<String>, emojiList: List<String> = emptyList()) {
+        if (typedWord == typed && list == suggestions && emojiList == emojis) return
         typed = typedWord
         suggestions = list
+        emojis = emojiList
         invalidate()
     }
+
+    /** Emoji takliflari egallagan kenglik (o'ng tomonda) */
+    private fun emojiAreaW() = if (emojis.isEmpty()) 0f else emojis.size * dp(44f) + dp(4f)
+    private val emojiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
 
     private class Item(val action: Int, val rect: RectF, val text: String? = null, val isTyped: Boolean = false)
 
@@ -100,7 +111,7 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
     private val divPaint = Paint()
     private val tmp = RectF()
 
-    private fun showingSuggestions() = mode == Mode.NORMAL && suggestions.isNotEmpty()
+    private fun showingSuggestions() = mode == Mode.NORMAL && typed != null && (suggestions.isNotEmpty() || emojis.isNotEmpty())
 
     private fun rebuildItems() {
         items.clear()
@@ -140,13 +151,21 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                 items.add(Item(ACTION_HIDE, RectF(hideL, 0f, w - dp(6f), h)))
             }
             showingSuggestions() -> {
-                val slotW = w / 3f
+                val eW = emojiAreaW()
+                val ww = w - eW
+                val slotW = ww / 3f
                 val t = typed ?: ""
                 val s0 = suggestions.getOrNull(0)
                 val s1 = suggestions.getOrNull(1)
                 items.add(Item(0, RectF(0f, 0f, slotW, h), "«$t»", isTyped = true))
                 if (s0 != null) items.add(Item(0, RectF(slotW, 0f, slotW * 2, h), s0))
-                if (s1 != null) items.add(Item(0, RectF(slotW * 2, 0f, w, h), s1))
+                if (s1 != null) items.add(Item(0, RectF(slotW * 2, 0f, ww, h), s1))
+                // emoji takliflari: salom → 👋
+                var ex = ww + dp(2f)
+                for (e in emojis) {
+                    items.add(Item(ACTION_EMOJI_SUGGEST, RectF(ex, 0f, ex + dp(44f), h), e))
+                    ex += dp(44f)
+                }
             }
             mode == Mode.NORMAL && host.recentClip != null -> {
                 // oxirgi nusxa: uzun "chip" (bosilsa — joylanadi), oxirida ✕ — ikonkalarni qaytaradi
@@ -156,44 +175,47 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                 items.add(Item(ACTION_DISMISS_CLIP, xR))
             }
             else -> {
-                var x = dp(6f)
                 val hideL = w - dp(6f) - btn
-                // tor (suzuvchi) klaviaturada sig'magan tugmalar ko'rsatilmaydi
-                fun fits(bw: Float) = x + bw <= hideL - dp(2f)
-                // ☰ menyu (mavzu, ovoz, tebranish, sozlamalar) + bufer
-                for (a in intArrayOf(ACTION_MENU, ACTION_CLIPBOARD)) {
-                    items.add(Item(a, RectF(x, 0f, x + btn, h)))
-                    x += btn + dp(2f)
-                }
-                // inkognito belgisi (bosilsa — o'chadi)
-                if (host.incognitoActive && fits(btn)) {
-                    items.add(Item(ACTION_INCOGNITO, RectF(x, 0f, x + btn, h)))
-                    x += btn + dp(2f)
-                }
-                if (host.langShort.isNotEmpty() && fits(dp(58f))) {
-                    val chipW = dp(58f)
-                    items.add(Item(ACTION_LANG, RectF(x, 0f, x + chipW, h)))
-                    x += chipW + dp(2f)
-                }
-                // game rejimi belgisi (bosilsa — shu ilovada o'chadi)
-                if (host.gameActive && fits(btn)) {
-                    items.add(Item(ACTION_GAME, RectF(x, 0f, x + btn, h)))
-                    x += btn + dp(2f)
-                }
-                // tarjimon — til almashtirish tugmasi yonida
-                if (host.translateAvailable) {
-                    if (fits(btn)) {
-                        items.add(Item(ACTION_TRANSLATE, RectF(x, 0f, x + btn, h)))
-                        x += btn + dp(2f)
+                val chipW = dp(58f)
+                val gap = dp(2f)
+                // muhimlik tartibi: ☰, bufer, til, tahrirlash har doim; qolganlari — sig'ganicha
+                val optional = ArrayList<Int>()
+                if (host.incognitoActive) optional.add(ACTION_INCOGNITO)
+                if (host.gameActive) optional.add(ACTION_GAME)
+                if (host.translateAvailable) { optional.add(ACTION_TRANSLATE); optional.add(ACTION_VOICE) }
+                val hasLang = host.langShort.isNotEmpty()
+                val avail = hideL - dp(2f) - dp(6f)
+                fun need(n: Int, b: Float) = n * (b + gap) + (if (hasLang) chipW + gap else 0f)
+                // tugmalar torayishi mumkin (42 → 34dp); baribir sig'masa — kam muhimlari tushib qoladi
+                // (o'yin/inkognito belgisi, keyin tarjimon, keyin ovoz)
+                val minBtn = dp(34f)
+                val shown = ArrayList(optional)
+                while (shown.isNotEmpty() && need(3 + shown.size, minBtn) > avail) {
+                    val drop = when {
+                        ACTION_GAME in shown -> ACTION_GAME
+                        ACTION_INCOGNITO in shown -> ACTION_INCOGNITO
+                        ACTION_TRANSLATE in shown -> ACTION_TRANSLATE
+                        else -> shown.last()
                     }
-                    // ovoz bilan yozish
-                    if (fits(btn)) {
-                        items.add(Item(ACTION_VOICE, RectF(x, 0f, x + btn, h)))
-                        x += btn + dp(2f)
-                    }
+                    shown.remove(drop)
                 }
-                // matn tahrirlash paneli
-                if (fits(btn)) items.add(Item(ACTION_EDIT, RectF(x, 0f, x + btn, h)))
+                val n = 3 + shown.size
+                val fixed = if (hasLang) chipW + gap else 0f
+                val b = ((avail - fixed) / n - gap).coerceIn(minBtn, btn)
+                var x = dp(6f)
+                fun add(a: Int, bw: Float = b) {
+                    items.add(Item(a, RectF(x, 0f, x + bw, h)))
+                    x += bw + gap
+                }
+                add(ACTION_MENU)
+                add(ACTION_CLIPBOARD)
+                if (ACTION_INCOGNITO in shown) add(ACTION_INCOGNITO)
+                if (hasLang) add(ACTION_LANG, chipW)
+                if (ACTION_GAME in shown) add(ACTION_GAME)
+                if (ACTION_TRANSLATE in shown) add(ACTION_TRANSLATE)
+                if (ACTION_VOICE in shown) add(ACTION_VOICE)
+                // matn tahrirlash paneli — doim ko'rinadi
+                add(ACTION_EDIT)
                 items.add(Item(ACTION_HIDE, RectF(hideL, 0f, w - dp(6f), h)))
             }
         }
@@ -301,6 +323,10 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                     c.drawText(t, it.rect.left + dp(30f), cy - (boldPaint.descent() + boldPaint.ascent()) / 2f, boldPaint)
                     boldPaint.textAlign = Paint.Align.CENTER
                 }
+                ACTION_EMOJI_SUGGEST -> {
+                    emojiPaint.textSize = dp(22f)
+                    EmojiImages.draw(c, it.text ?: "", cx, cy, dp(26f), emojiPaint, host.emoji3d)
+                }
                 0 -> {
                     val paint = if (!it.isTyped && it === items.getOrNull(1)) boldPaint else textPaint
                     val raw = it.text ?: ""
@@ -330,8 +356,10 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
             boldPaint.textSize = dp(16.5f)
         }
         if (showingSuggestions()) {
-            val w = width / 3f
-            for (i in 1..2) c.drawRect(w * i - dp(0.5f), cy - dp(11f), w * i + dp(0.5f), cy + dp(11f), divPaint)
+            val eW = emojiAreaW()
+            val w = (width - eW) / 3f
+            val n = if (eW > 0f) 3 else 2
+            for (i in 1..n) c.drawRect(w * i - dp(0.5f), cy - dp(11f), w * i + dp(0.5f), cy + dp(11f), divPaint)
         }
     }
 
@@ -350,6 +378,8 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                     if (p.action == 0) {
                         val t = if (p.isTyped) (typed ?: "") else (p.text ?: "")
                         host.onSuggestionPicked(t, p.isTyped)
+                    } else if (p.action == ACTION_EMOJI_SUGGEST) {
+                        host.onEmojiSuggestion(p.text ?: "")
                     } else host.onToolbarAction(p.action)
                 }
             }

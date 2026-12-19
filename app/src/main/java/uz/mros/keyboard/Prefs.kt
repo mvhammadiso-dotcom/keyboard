@@ -200,6 +200,11 @@ class Prefs(context: Context) {
         set(v) = setB("rgb_keys", v)
 
     /** Chiroyli shrift uslubi (FancyText.styles indeksi); 0 — oddiy */
+    /** RGB effekti: 0 statik, 1 to'lqin, 2 nafas, 3 tarqalish */
+    var rgbMode: Int
+        get() = i("rgb_mode", 0)
+        set(v) = setI("rgb_mode", v)
+
     var fancyStyle: Int
         get() = i("fancy_style", 0)
         set(v) = setI("fancy_style", v)
@@ -225,6 +230,16 @@ class Prefs(context: Context) {
         set(v) = setB("incognito_auto", v)
 
     /** "12+5=" yozilganda javob taklif qatorida chiqsin */
+    /** Bo'shliqni bosib turish: 0 — kursor (iOS trackpad), 1 — tillar ro'yxati */
+    var spaceLongPress: Int
+        get() = i("space_long", 0)
+        set(v) = setI("space_long", v)
+
+    /** Tugma ovozi turi: 0 tizim, 1 mexanik (Blue), 2 yumshoq (thock), 3 yozuv mashinkasi, 4 pufakcha */
+    var soundPack: Int
+        get() = i("sound_pack", 0)
+        set(v) = setI("sound_pack", v)
+
     var calculator: Boolean
         get() = b("calculator", true)
         set(v) = setB("calculator", v)
@@ -311,8 +326,26 @@ class Prefs(context: Context) {
         get() = l("notified_at", 0L)
         set(v) = setL("notified_at", v)
 
-    fun toneFor(base: String): Int = sp.getInt("tone_$base", 0)
+    /** Emoji teri rangi: avval shu emoji uchun tanlangani, bo'lmasa — umumiy (0 — sariq) */
+    fun toneFor(base: String): Int = sp.getInt("tone_$base", -1).let { if (it < 0) defaultTone else it }
     fun setTone(base: String, tone: Int) = sp.edit().putInt("tone_$base", tone).apply()
+
+    /** Barcha emojilar uchun teri rangi (0 — sariq, 1..5) */
+    var defaultTone: Int
+        get() = i("default_tone", 0)
+        set(v) = setI("default_tone", v)
+
+    /** Umumiy rang tanlanganda — har bir emoji uchun alohida tanlanganlar o'chiriladi */
+    fun setAllTones(tone: Int) {
+        val e = sp.edit()
+        for (k in sp.all.keys) if (k.startsWith("tone_")) e.remove(k)
+        e.putInt("default_tone", tone).apply()
+    }
+
+    /** So'z yozilganda taklif qatorida emoji (salom → 👋) */
+    var emojiSuggest: Boolean
+        get() = b("emoji_suggest", true)
+        set(v) = setB("emoji_suggest", v)
 
     companion object {
         const val SEP = "\u0001"

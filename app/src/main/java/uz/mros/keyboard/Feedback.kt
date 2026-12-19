@@ -13,6 +13,9 @@ import android.os.VibratorManager
 /** Tebranish va tugma ovozi. */
 class Feedback(context: Context, private val prefs: Prefs) {
 
+    /** Mexanik / yozuv mashinkasi va boshqa ovoz to'plamlari (faqat worker oqimida) */
+    private val sounds = KeySounds(context)
+
     private val vibrator: Vibrator? = try {
         if (Build.VERSION.SDK_INT >= 31) {
             context.getSystemService(VibratorManager::class.java)?.defaultVibrator
@@ -39,12 +42,23 @@ class Feedback(context: Context, private val prefs: Prefs) {
     // sozlamalar har bosishda SharedPreferences'dan o'qilmasin
     private var vib = prefs.vibrate
     private var snd = prefs.sound
+    private var pack = -1
     private var stamp = 0L
+
+    init {
+        reload()
+    }
 
     /** Sozlama o'zgargach chaqiring */
     fun reload() {
         vib = prefs.vibrate
         snd = prefs.sound
+        val p = if (snd) prefs.soundPack else 0
+        if (p != pack) {
+            pack = p
+            // ovozlar oldindan tayyorlanadi — birinchi bosishda jim qolmasin
+            worker.post { if (p > 0) sounds.prepare(p) else sounds.release() }
+        }
     }
 
     fun key(type: KeyType) {
@@ -86,6 +100,14 @@ class Feedback(context: Context, private val prefs: Prefs) {
 
     private fun sound(type: KeyType) {
         val a = audio ?: return
+        val p = pack
+        if (p > 0) {
+            // telefon jim / tebranish rejimida — ovozsiz
+            if (a.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+            val v = prefs.soundVolume.coerceIn(0, 100) / 100f
+            if (v > 0f) sounds.play(p, type, v)
+            return
+        }
         val fx = when (type) {
             KeyType.BACKSPACE -> AudioManager.FX_KEYPRESS_DELETE
             KeyType.SPACE -> AudioManager.FX_KEYPRESS_SPACEBAR

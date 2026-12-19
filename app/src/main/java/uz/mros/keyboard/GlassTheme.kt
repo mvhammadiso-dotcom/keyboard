@@ -24,6 +24,8 @@ class GlassTheme(
     val rgb: Boolean = false,
     /** Kamalak gradienti eni (ekran kengligi, px) */
     rgbSpan: Float = 1080f,
+    /** RGB effekti: 0 statik, 1 to'lqin, 2 nafas, 3 tarqalish */
+    val rgbMode: Int = 0,
 ) {
 
     /** Fon rasmi bo'lsa tugmalar biroz shaffof — rasm ular orqali ham ko'rinadi */
@@ -106,6 +108,60 @@ class GlassTheme(
         alpha = if (dark) 0x59 else 0x40
     }
 
+    // --- RGB effektlari (to'lqin / nafas): qirralar har kadrda qayta chiziladi ---
+    /** Qirralar harakatlanadimi (to'lqin yoki nafas) */
+    val rgbAnimated: Boolean get() = rgb && (rgbMode == 1 || rgbMode == 2)
+    private val animShader: Shader? =
+        if (rgb) LinearGradient(0f, 0f, rgbSpanPx, 0f, Themes.RAINBOW, null, Shader.TileMode.REPEAT) else null
+    private val animMatrix = android.graphics.Matrix()
+    private val animGlowBase = if (dark) 0x66 else 0x48
+    private val animRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = density * 1.6f
+        shader = animShader
+    }
+    private val animGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = density * 2.4f
+        shader = animShader
+        alpha = animGlowBase
+    }
+    private var animOffset = 0f
+    private var animOn = false
+
+    /**
+     * Kadr vaqti: to'lqin — kamalak tugmalar bo'ylab oqadi, nafas — sekin yonib-o'chadi.
+     * [active] = false — effekt to'xtatilgan (game rejimi), qirralar statik.
+     */
+    fun setRgbFrame(timeMs: Long, active: Boolean) {
+        animOn = active && rgbAnimated && animShader != null
+        if (!animOn) return
+        var level = 1f
+        when (rgbMode) {
+            1 -> animOffset = (timeMs % 3200L) / 3200f * rgbSpanPx
+            2 -> {
+                animOffset = (timeMs % 24000L) / 24000f * rgbSpanPx
+                val t = (timeMs % 3000L) / 3000f
+                level = 0.18f + 0.82f * (0.5f - 0.5f * kotlin.math.cos(t * 2f * Math.PI.toFloat()))
+            }
+        }
+        animMatrix.setTranslate(animOffset, 0f)
+        animShader!!.setLocalMatrix(animMatrix)
+        animRim.alpha = (255 * level).toInt()
+        animGlow.alpha = (animGlowBase * level).toInt()
+    }
+
+    /** Harakatdagi RGB qirra (tugma foni keshda qirrasiz turadi) */
+    fun drawRgbRim(c: Canvas, r: RectF, radius: Float) {
+        // nur faqat tashqariga (asl usulda u tugma ostida chizilardi)
+        val o = animGlow.strokeWidth / 2f
+        tmp.set(r.left - o, r.top - o, r.right + o, r.bottom + o)
+        c.drawRoundRect(tmp, radius + o, radius + o, animGlow)
+        val inset = animRim.strokeWidth / 2f
+        tmp.set(r.left + inset, r.top + inset, r.right - inset, r.bottom - inset)
+        c.drawRoundRect(tmp, radius, radius, animRim)
+    }
+
     enum class Fill { CHAR, FUNC, ACCENT, BUBBLE, PILL }
 
     private fun vGrad(top: Int, bottom: Int) =
@@ -161,13 +217,13 @@ class GlassTheme(
     }
 
     /** Bitta shisha tugma: soya + shaffof to'ldirish + yaltirash + ikki tomonlama yorqin qirra. */
-    fun drawGlass(c: Canvas, r: RectF, radius: Float, fill: Fill, pressed: Float = 0f, withShadow: Boolean = true) {
+    fun drawGlass(c: Canvas, r: RectF, radius: Float, fill: Fill, pressed: Float = 0f, withShadow: Boolean = true, rgbRim: Boolean = true) {
         if (withShadow) {
             solidPaint.color = shadow
             tmp.set(r.left, r.top + dp(1.2f), r.right, r.bottom + dp(1.2f))
             c.drawRoundRect(tmp, radius, radius, solidPaint)
         }
-        if (rgbShader != null) c.drawRoundRect(r, radius, radius, rgbGlowPaint)
+        if (rgbShader != null && rgbRim) c.drawRoundRect(r, radius, radius, rgbGlowPaint)
         val sh = shaders.getValue(fill)
         bindV(sh, r)
         fillPaint.shader = sh
@@ -191,6 +247,7 @@ class GlassTheme(
         }
 
         if (rgbShader != null) {
+            if (!rgbRim) return
             val inset = rgbPaint.strokeWidth / 2f
             tmp.set(r.left + inset, r.top + inset, r.right - inset, r.bottom - inset)
             c.drawRoundRect(tmp, radius, radius, rgbPaint)
@@ -342,9 +399,19 @@ class GlassTheme(
 
     /** Tugma qirrasining rangi (kamalak gradientidagi shu x nuqta) */
     fun rgbColorAt(x: Float): Int {
+        if (animOn) {
+            // harakatdagi kamalak (REPEAT): hozir shu nuqtadagi rang
+            var u = ((x - animOffset) / rgbSpanPx) % 1f
+            if (u < 0f) u += 1f
+            return rainbowAt(u)
+        }
         var t = (x / rgbSpanPx) % 2f
         if (t < 0f) t += 2f
         if (t > 1f) t = 2f - t   // MIRROR — gradient bilan bir xil
+        return rainbowAt(t)
+    }
+
+    private fun rainbowAt(t: Float): Int {
         val n = Themes.RAINBOW.size - 1
         val f = t * n
         val i = f.toInt().coerceIn(0, n - 1)
