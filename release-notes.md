@@ -1,9 +1,11 @@
-MROS Keyboard 10.8
+MROS Keyboard 10.9
 
-• Ovozli yozish tuzatildi: klaviatura ichida ishlamaydigan telefonlarda avtomatik ravishda Google “Gapiring” oynasi ochiladi — u oʻzbek tilini biladi va mikrofon ruxsatisiz ham ishlaydi. Usulni tanlash: Sozlamalar → Ovoz va tarjimon (yoki ☰ menyu)
-• Oʻzbekcha nutq oʻzbekcha yoziladi; klaviatura ichida yozishda tilni yuqoridagi til tugmasi bilan almashtiring
-• Nuqtani bosib turing — .com .uz .ru .net .org mail.ru @gmail.com www. chiqadi
-• Suzuvchi klaviatura: ☰ menyu → “Suzuvchi klaviatura”. Pastki tutqichdan surib koʻchiring, oʻng burchakdan choʻzib kattalashtiring, ⤓ — joyiga qaytaradi
-• Game rejimi: oʻyinlarda oʻzi yoqiladi (takliflarsiz, animatsiyasiz, ixcham). Avto / Doim / Oʻchiq yoki har bir ilova uchun qoʻlda
-• Bufer: uzun matnni tahrirlashda istalgan joyni bosib kursor qoʻying, matnni yuqoriga-pastga suring
-• Ilova yangi dizaynda: 3D shisha ikonkalar, shisha kartalar, yorugʻ va qorongʻi mavzu, suyuq shisha qidiruv tugmasi. Barcha sozlamalar shu yerda
+• Kalkulyator: gap ichida ham 4+7= yozing — javob oʻzi yoziladi: 4+7=11. Masalan “15+20+40+50-30=” → “=95”. Notoʻgʻri ifoda (masalan 30+4/0=) oddiy matn boʻlib qoladi. Javob kerak boʻlmasa — darhol ⌫ bosing
+• Matn tahrirlash paneli (yuqoridagi ⌶ tugmasi): strelkalar, belgilash, hammasini belgilash, nusxa, kesish, qoʻyish, bekor qilish / qaytarish, qator va matn boshi-oxiri
+• Bir qoʻlda yozish: klaviatura chapga yoki oʻngga suriladi (☰ menyu → ✋). Boʻsh tomonda ⇄ — boshqa qoʻl, ↔ — toʻliq kenglik. Kenglikni sozlamalarda oʻzgartiring
+• Inkognito: soʻz oʻrganmaydi, buferga va soʻnggi emojilarga yozmaydi. Brauzerning maxfiy oynasida oʻzi yoqiladi
+• Chiroyli shriftlar (Sozlamalar → Chiroyli shrift): 𝐐𝐚𝐥𝐢𝐧, 𝑲𝒖𝒓𝒔𝒊𝒗, 𝓗𝓪𝓽𝓽𝓸𝓽, 𝕲𝖔𝖙𝖎𝖐𝖆, 𝕀𝕜𝕜𝕚 𝕔𝕙𝕚𝕫𝕚𝕢𝕝𝕚, Ⓓⓞⓘⓡⓐ, 🅺🆅🅰🅳🆁🅰🆃, ᴋɪᴄʜɪᴋ va boshqalar — Instagram nik va bio uchun
+• Kaomoji paneli: 😊 emoji paneli → tepadagi (ツ) tugmasi. (◕‿◕) ʕ•ᴥ•ʔ ¯\_(ツ)_/¯ va 130 dan ortiq
+• 13 ta tayyor mavzu: Okean, Shafaq, Qutb nuri, Neon, Kosmos, Oltin, Qahva, Grafit, Atirgul, Yalpiz, Lavanda, Osmon, Qum. RGB tugmalar — kamalak rangli yorqin qirralar
+• Zaxira nusxa: sozlamalar, oʻrganilgan soʻzlar, bufer va fon rasmi bitta faylga — yangi telefonda tiklang
+• 123 panelida “=” tugmasi

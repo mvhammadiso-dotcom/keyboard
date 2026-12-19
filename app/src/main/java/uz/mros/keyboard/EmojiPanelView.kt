@@ -25,6 +25,8 @@ class EmojiPanelView(context: Context, private val host: Host) : View(context) {
         fun onEmojiBackspace(repeat: Boolean)
         fun onEmojiAbc()
         fun onEmojiSearch()
+        /** Kaomoji paneli ( ツ ) */
+        fun onEmojiKaomoji()
         fun onEmojiFeedback()
         fun abcLabel(): String
     }
@@ -44,6 +46,7 @@ class EmojiPanelView(context: Context, private val host: Host) : View(context) {
     private val scroll = DragScroller(context, this, true)
 
     private val searchRect = RectF()
+    private val kaoRect = RectF()
     private val gridRect = RectF()
     private val barRect = RectF()
     private var rows = 4
@@ -84,6 +87,7 @@ class EmojiPanelView(context: Context, private val host: Host) : View(context) {
     private class BarButton(val id: Int, val rect: RectF)
 
     private val barButtons = ArrayList<BarButton>()
+    private var kaoDown = false
 
     fun rebuild() {
         sections.clear()
@@ -120,7 +124,9 @@ class EmojiPanelView(context: Context, private val host: Host) : View(context) {
         if (w <= 0f || h <= 0f) return
         val searchH = dp(46f)
         val barH = dp(44f)
-        searchRect.set(dp(8f), dp(7f), w - dp(8f), searchH - dp(5f))
+        val kaoW = dp(66f)
+        searchRect.set(dp(8f), dp(7f), w - dp(14f) - kaoW, searchH - dp(5f))
+        kaoRect.set(searchRect.right + dp(6f), dp(7f), w - dp(8f), searchH - dp(5f))
         barRect.set(0f, h - barH, w, h)
         gridRect.set(0f, searchH, w, h - barH)
         val gridH = gridRect.height() - labelH
@@ -191,6 +197,12 @@ class EmojiPanelView(context: Context, private val host: Host) : View(context) {
         titlePaint.textSize = dp(15f)
         titlePaint.letterSpacing = 0f
         c.drawText("Emoji qidirish", searchRect.left + dp(34f), searchRect.centerY() + dp(5f), titlePaint)
+        // kaomoji tugmasi
+        g.drawGlass(c, kaoRect, kaoRect.height() / 2f, GlassTheme.Fill.PILL, if (kaoDown) 1f else 0f, withShadow = false)
+        textPaint.color = g.text
+        textPaint.textSize = dp(14f)
+        c.drawText("(ツ)", kaoRect.centerX(), kaoRect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint)
+        textPaint.textSize = dp(15.5f)
 
         if (!EmojiData.ready && sections.isEmpty()) {
             textPaint.color = g.textSecondary
@@ -363,6 +375,11 @@ class EmojiPanelView(context: Context, private val host: Host) : View(context) {
                     y >= barRect.top -> Zone.BAR
                     else -> Zone.GRID
                 }
+                kaoDown = zone == Zone.SEARCH && x >= kaoRect.left - dp(3f)
+                if (kaoDown) {
+                    host.onEmojiFeedback()
+                    invalidate()
+                }
                 when (zone) {
                     Zone.GRID -> {
                         scroll.onTouch(e)
@@ -430,10 +447,15 @@ class EmojiPanelView(context: Context, private val host: Host) : View(context) {
                             }
                         }
                     }
-                    Zone.SEARCH -> if (searchRect.contains(x, y) || y < gridRect.top) host.onEmojiSearch()
+                    Zone.SEARCH -> when {
+                        kaoRect.contains(x, y) -> host.onEmojiKaomoji()
+                        kaoDown -> {}
+                        searchRect.contains(x, y) || y < gridRect.top -> host.onEmojiSearch()
+                    }
                     Zone.NONE -> {}
                 }
                 barDown = null
+                kaoDown = false
                 pressedSection = null
                 pressedIndex = -1
                 zone = Zone.NONE
@@ -445,6 +467,7 @@ class EmojiPanelView(context: Context, private val host: Host) : View(context) {
                 scroll.onTouch(e)
                 toneItem = null
                 barDown = null
+                kaoDown = false
                 pressedSection = null
                 zone = Zone.NONE
                 invalidate()

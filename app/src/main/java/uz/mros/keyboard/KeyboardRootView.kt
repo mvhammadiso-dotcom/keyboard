@@ -29,9 +29,10 @@ import kotlin.math.roundToInt
  */
 class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     KeyboardView.Host, ToolbarView.Host, EmojiPanelView.Host, EmojiSearchView.Host, ClipboardPanelView.Host,
-    MenuPanelView.Host, TranslateView.Host, ClipEditView.Host, VoiceInput.Listener, FloatBarView.Host {
+    MenuPanelView.Host, TranslateView.Host, ClipEditView.Host, VoiceInput.Listener, FloatBarView.Host,
+    EditPanelView.Host, KaomojiPanelView.Host {
 
-    enum class Panel { KEYS, EMOJI, EMOJI_SEARCH, CLIPBOARD, MENU, TRANSLATE, CLIP_EDIT, VOICE }
+    enum class Panel { KEYS, EMOJI, EMOJI_SEARCH, CLIPBOARD, MENU, TRANSLATE, CLIP_EDIT, VOICE, EDIT, KAOMOJI }
 
     override val prefs: Prefs = ime.prefs
     private val density = resources.displayMetrics.density
@@ -51,6 +52,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private val translateView = TranslateView(ime, this)
     private val clipEditView = ClipEditView(ime, this)
     private val floatBar = FloatBarView(ime, this)
+    private val editPanel = EditPanelView(ime, this)
+    private val kaomojiPanel = KaomojiPanelView(ime, this)
     private val voice = VoiceInput(ime, this)
     private var voiceStatusText = ""
     private var voiceLevelValue = 0f
@@ -114,6 +117,27 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private var learningAllowed = true
     private var autoCapAllowed = true
 
+    // ---- inkognito ----
+    /** Ilova "maxfiy" deb so'ragan (brauzerning inkognito oynasi) */
+    private var incognitoAuto = false
+    override val incognitoActive: Boolean get() = prefs.incognito || incognitoAuto
+
+    // ---- chiroyli shrift ----
+    /** Shu maydonda chiroyli shrift ishlaydimi (oddiy matn maydoni) */
+    private val fancyActive: Boolean
+        get() = prefs.fancyStyle != 0 && variant == FieldVariant.NORMAL && fieldKind == LayoutKind.LETTERS
+
+    // ---- matn tahrirlash ----
+    override var editSelecting = false
+        private set
+
+    // ---- bir qo'lda yozish ----
+    /** 0 o'chiq, 1 chap qo'l (klaviatura chapda), 2 o'ng qo'l */
+    override val oneHandMode: Int get() = if (floatingOn) 0 else prefs.oneHand.coerceIn(0, 2)
+    private val oneHandExpand = RectF()
+    private val oneHandSwap = RectF()
+    private var oneHandDown: RectF? = null
+
     private var toolbarH = 0
     private var keysH = 0
     /** Tizim panellari uchun joy: [chap, o'ng, past] — yonboshda navigatsiya paneli/kamera yon tomonda bo'ladi */
@@ -141,6 +165,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         content.addView(emojiPanel, LinearLayout.LayoutParams(match, wrap))
         content.addView(clipPanel, LinearLayout.LayoutParams(match, wrap))
         content.addView(menuPanel, LinearLayout.LayoutParams(match, wrap))
+        content.addView(editPanel, LinearLayout.LayoutParams(match, wrap))
+        content.addView(kaomojiPanel, LinearLayout.LayoutParams(match, wrap))
         content.addView(floatBar, LinearLayout.LayoutParams(match, wrap))
         floatBar.visibility = if (floatingOn) View.VISIBLE else View.GONE
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -164,11 +190,14 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         hasSelection = info.initialSelStart != info.initialSelEnd
         cursorPos = if (!hasSelection) info.initialSelEnd else -1
         editorInfo = info
+        calcUndo = null
         lang = prefs.currentLang
         ime.suggest.prepare(lang)
         ime.checkResets()
         EmojiData.reloadIfFontChanged(ime)
         currentPkg = info.packageName
+        incognitoAuto = prefs.incognitoAuto && (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
+        editSelecting = false
         gameActive = computeGame()
         if (prefs.floating != floatingOn) setFloating(prefs.floating, save = false)
         if (prefs.floatStamp != seenFloatStamp) {
@@ -238,6 +267,13 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             suggestionsAllowed = false
             learningAllowed = false
             autoCapAllowed = false
+        }
+        // inkognito: hech narsa eslab qolinmaydi
+        if (incognitoActive) learningAllowed = false
+        // chiroyli shrift: harflar maxsus belgilarga aylanadi — lug'at takliflari mos kelmaydi
+        if (fancyActive) {
+            suggestionsAllowed = false
+            learningAllowed = false
         }
     }
 
@@ -312,9 +348,11 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         if (!floatingOn) {
+            updateOneHandMargins(MeasureSpec.getSize(widthMeasureSpec))
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             return
         }
+        updateOneHandMargins(0)
         // suzuvchi: oyna butun ekran bo'ylab (shaffof), klaviatura istalgan joyda turadi
         val w = MeasureSpec.getSize(widthMeasureSpec)
         var h = MeasureSpec.getSize(heightMeasureSpec)
@@ -416,6 +454,103 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     override fun onFloatDock() = setFloating(false)
 
     override fun onFloatFeedback() = ime.feedback.key(KeyType.CHAR)
+
+    // ================= bir qo'lda yozish =================
+
+    /** Klaviatura (va tahrirlash paneli) torayib bir chetga suriladi; bo'sh tomonda ikki tugma */
+    private fun updateOneHandMargins(totalW: Int) {
+        val mode = oneHandMode
+        val inner = totalW - sysInsets[0] - sysInsets[1]
+        val free = if (mode == 0 || inner <= 0) 0 else (inner * (100 - prefs.oneHandWidth.coerceIn(60, 95)) / 100f).toInt()
+        for (v in arrayOf<View>(keyboard, editPanel)) {
+            val lp = v.layoutParams as? LinearLayout.LayoutParams ?: continue
+            lp.leftMargin = if (mode == 2) free else 0
+            lp.rightMargin = if (mode == 1) free else 0
+        }
+    }
+
+    private fun setOneHand(mode: Int) {
+        prefs.oneHand = mode
+        keyboard.cancelAll()
+        requestLayout()
+        invalidateAll()
+        if (panel == Panel.MENU) menuPanel.rebuild()
+    }
+
+    /** Bo'sh tomondagi tugmalar joyi (root koordinatalarida); false — ko'rinmaydi */
+    private fun oneHandStrip(): Boolean {
+        val mode = oneHandMode
+        val target: View = when {
+            mode == 0 -> return false
+            keyboard.visibility == View.VISIBLE -> keyboard
+            editPanel.visibility == View.VISIBLE -> editPanel
+            else -> return false
+        }
+        val l: Float
+        val r: Float
+        if (mode == 1) {
+            l = (content.left + target.right).toFloat()
+            r = (content.left + content.width - content.paddingRight).toFloat()
+        } else {
+            l = (content.left + content.paddingLeft).toFloat()
+            r = (content.left + target.left).toFloat()
+        }
+        if (r - l < dp(24f)) return false
+        val top = (content.top + target.top).toFloat()
+        val h = target.height.toFloat()
+        val cx = (l + r) / 2f
+        val rad = minOf((r - l) / 2f - dp(4f), dp(22f))
+        oneHandExpand.set(cx - rad, top + h * 0.3f - rad, cx + rad, top + h * 0.3f + rad)
+        oneHandSwap.set(cx - rad, top + h * 0.62f - rad, cx + rad, top + h * 0.62f + rad)
+        return true
+    }
+
+    private fun drawOneHandStrip(canvas: Canvas) {
+        if (!oneHandStrip()) return
+        val ip = oneHandPaint
+        ip.color = glass.icon
+        ip.strokeWidth = dp(1.7f)
+        for (r in arrayOf(oneHandExpand, oneHandSwap)) {
+            glass.drawGlass(canvas, r, r.height() / 2f, GlassTheme.Fill.FUNC, if (r === oneHandDown) 1f else 0f)
+        }
+        val s = oneHandExpand.width() * 0.5f
+        Icons.expand(canvas, oneHandExpand.centerX(), oneHandExpand.centerY(), s, ip)
+        Icons.swapSides(canvas, oneHandSwap.centerX(), oneHandSwap.centerY(), s, ip)
+    }
+
+    private val oneHandPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                if (!oneHandStrip()) return false
+                oneHandDown = when {
+                    oneHandExpand.contains(e.x, e.y) -> oneHandExpand
+                    oneHandSwap.contains(e.x, e.y) -> oneHandSwap
+                    else -> null
+                }
+                if (oneHandDown == null) return false
+                ime.feedback.key(KeyType.CHAR)
+                invalidate()
+                return true
+            }
+            android.view.MotionEvent.ACTION_UP -> {
+                val d = oneHandDown
+                oneHandDown = null
+                invalidate()
+                if (d != null && d.contains(e.x, e.y)) {
+                    if (d === oneHandExpand) setOneHand(0) else setOneHand(if (prefs.oneHand == 1) 2 else 1)
+                }
+                return true
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> {
+                oneHandDown = null
+                invalidate()
+                return true
+            }
+        }
+        return oneHandDown != null
+    }
 
     /** Suzuvchi klaviatura foni: yumaloq burchakli "shisha" plastinka, ostida yumshoq soya */
     private fun drawFloatingBackground(canvas: Canvas, liquid: Boolean, now: Long): Boolean {
@@ -538,6 +673,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val external = !recent || !consistent
         if (external) {
             autoSpaced = false
+            calcUndo = null
             updateAutoShift()
             updateSuggestions()
         }
@@ -547,7 +683,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     // ================= ko'rinish =================
 
-    private fun isDark(): Boolean = when (prefs.theme) {
+    private fun isDark(): Boolean = Themes.byId(prefs.themePreset)?.dark ?: when (prefs.theme) {
         1 -> false
         2 -> true
         else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -562,10 +698,13 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         bgStamp = if (KeyboardBackground.exists(ime)) prefs.bgStamp else 0L
         bgBlur = prefs.bgBlur
         bgDim = prefs.bgDim
-        val key = "$dark|${prefs.blur}|$bgStamp|$bgBlur|$bgDim|$floatingOn"
+        val preset = Themes.byId(prefs.themePreset)
+        val rgb = prefs.rgbKeys
+        val key = "$dark|${prefs.blur}|$bgStamp|$bgBlur|$bgDim|$floatingOn|${preset?.id}|$rgb"
         if (!force && key == appliedThemeKey) return
         appliedThemeKey = key
-        glass = GlassTheme(dark, density, photo = bgStamp != 0L)
+        glass = GlassTheme(dark, density, photo = bgStamp != 0L, preset = preset, rgb = rgb,
+            rgbSpan = resources.displayMetrics.widthPixels.toFloat())
         blurActive = ime.applyWindowStyle(glass, prefs.blur && !floatingOn, floatingOn)
         invalidateAll()
     }
@@ -579,6 +718,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         clipPanel.invalidate()
         menuPanel.invalidate()
         translateView.invalidate()
+        editPanel.invalidate()
+        kaomojiPanel.invalidate()
     }
 
     private fun applySizes() {
@@ -612,13 +753,17 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             keysH = newKeysH
             keyboard.preferredHeight = keysH
             emojiPanel.preferredHeight = toolbarH + keysH
+            kaomojiPanel.preferredHeight = toolbarH + keysH
             clipPanel.preferredHeight = keysH
             menuPanel.preferredHeight = keysH
+            editPanel.preferredHeight = keysH
             translateView.pickAreaHeight = keysH
             keyboard.requestLayout()
             emojiPanel.requestLayout()
+            kaomojiPanel.requestLayout()
             clipPanel.requestLayout()
             menuPanel.requestLayout()
+            editPanel.requestLayout()
         }
     }
 
@@ -674,6 +819,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             }
             if (floatingOn) canvas.restore()
         }
+        drawOneHandStrip(canvas)
         if (keyboard.visibility == View.VISIBLE) {
             canvas.save()
             canvas.translate((content.left + keyboard.left).toFloat(), (content.top + keyboard.top).toFloat())
@@ -689,6 +835,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             Panel.CLIPBOARD -> ToolbarView.Mode.CLIPBOARD
             Panel.MENU -> ToolbarView.Mode.MENU
             Panel.VOICE -> ToolbarView.Mode.VOICE
+            Panel.EDIT -> ToolbarView.Mode.EDIT
             else -> ToolbarView.Mode.NORMAL
         }
         if (prev == Panel.VOICE && p != Panel.VOICE) endVoice()
@@ -696,7 +843,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             endTranslation()
             translateView.closePicker()
         }
-        toolbar.visibility = if (p == Panel.KEYS || p == Panel.CLIPBOARD || p == Panel.MENU || p == Panel.VOICE) View.VISIBLE else View.GONE
+        toolbar.visibility = if (p == Panel.KEYS || p == Panel.CLIPBOARD || p == Panel.MENU || p == Panel.VOICE ||
+            p == Panel.EDIT) View.VISIBLE else View.GONE
         clipEditView.visibility = if (p == Panel.CLIP_EDIT) View.VISIBLE else View.GONE
         searchView.visibility = if (p == Panel.EMOJI_SEARCH) View.VISIBLE else View.GONE
         translateView.visibility = if (p == Panel.TRANSLATE) View.VISIBLE else View.GONE
@@ -705,6 +853,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         emojiPanel.visibility = if (p == Panel.EMOJI) View.VISIBLE else View.GONE
         clipPanel.visibility = if (p == Panel.CLIPBOARD) View.VISIBLE else View.GONE
         menuPanel.visibility = if (p == Panel.MENU) View.VISIBLE else View.GONE
+        editPanel.visibility = if (p == Panel.EDIT) View.VISIBLE else View.GONE
+        kaomojiPanel.visibility = if (p == Panel.KAOMOJI) View.VISIBLE else View.GONE
         keyboard.cancelAll()
         if (p != Panel.KEYS) removeCallbacks(suggestTask)
         when (p) {
@@ -721,7 +871,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 keyboard.enterAction = EnterAction.SEARCH
             }
             Panel.KEYS -> {
-                if (prev == Panel.EMOJI_SEARCH || prev == Panel.EMOJI) {
+                if (prev == Panel.EMOJI_SEARCH || prev == Panel.EMOJI || prev == Panel.KAOMOJI) {
                     if (kind != fieldKind) {
                         kind = fieldKind
                         rebuildLayout()
@@ -752,6 +902,11 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 toolbar.setSuggestions(null, emptyList())
                 menuPanel.rebuild()
             }
+            Panel.EDIT -> {
+                editSelecting = false
+                toolbar.setSuggestions(null, emptyList())
+            }
+            Panel.KAOMOJI -> kaomojiPanel.rebuild()
         }
         invalidate()
     }
@@ -764,7 +919,11 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             officialApostrophe = prefs.apostropheStyle == 0,
         )
         keyboard.layout = Layouts.build(kind, lang, opts)
-        keyboard.spaceLabel = if (kind == LayoutKind.LETTERS) lang.label else ""
+        keyboard.spaceLabel = when {
+            kind != LayoutKind.LETTERS -> ""
+            fancyActive -> FancyText.apply(prefs.fancyStyle, lang.label)
+            else -> lang.label
+        }
         keyboard.shiftState = shiftState
         if (panel != Panel.EMOJI_SEARCH && panel != Panel.TRANSLATE && panel != Panel.CLIP_EDIT) keyboard.enterAction = enterActionFor(editorInfo)
         toolbar.invalidate()
@@ -827,8 +986,11 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     override fun overlaySpaceAbove(): Float = (content.top + keyboard.top).toFloat()
 
-    override fun onChar(text: String, key: Key) {
+    override fun onChar(raw: String, key: Key) {
         if (panel == Panel.VOICE) showPanel(Panel.KEYS)
+        // chiroyli shrift faqat maydonga yozilganda (bufer tahriri, qidiruv, tarjimonda emas)
+        val text = if (panel == Panel.KEYS && fancyActive && raw.any { it.isLetterOrDigit() }) FancyText.apply(prefs.fancyStyle, raw) else raw
+        calcUndo = null
         if (panel == Panel.CLIP_EDIT) {
             clipEditView.insert(text)
             if (shiftState == 1) {
@@ -875,6 +1037,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         ic.commitText(text, 1)
         cCommit(text)
         autoSpaced = false
+        if (text == "=") autoCalculate(ic)
         if (separator) {
             afterSeparator()
         } else {
@@ -942,6 +1105,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         if (panel == Panel.EMOJI_SEARCH || panel == Panel.TRANSLATE) return
         markEdit()
         autoSpaced = false
+        calcUndo = null
         ime.sendDownUpKeyEvents(if (dir < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
         cReset()
         updateSuggestions()
@@ -1064,6 +1228,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         }
         val ic = ic() ?: return
         markEdit()
+        calcUndo = null
         val now = SystemClock.uptimeMillis()
         learnPreviousWord(ic)
         if (prefs.doubleSpacePeriod && variant == FieldVariant.NORMAL && now - lastSpaceTime < 1000L) {
@@ -1100,6 +1265,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         }
         val ic = ic() ?: return
         markEdit()
+        calcUndo = null
         learnPreviousWord(ic)
         autoSpaced = false
         val ei = editorInfo
@@ -1120,6 +1286,16 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         markEdit()
         autoSpaced = false
         lastSpaceTime = 0L
+        // kalkulyator javobi hozirgina yozilgan — bitta ⌫ uni butunlay olib tashlaydi ("4+7=" qoladi)
+        val undo = calcUndo
+        calcUndo = null
+        if (undo != null && !hasSelection && textBefore(ic).endsWith(undo)) {
+            ic.deleteSurroundingText(undo.length, 0)
+            cDelete(undo.length)
+            updateAutoShift()
+            updateSuggestions()
+            return
+        }
         val sel = if (hasSelection) ic.getSelectedText(0) else null
         if (!sel.isNullOrEmpty()) {
             ic.commitText("", 1)
@@ -1250,7 +1426,11 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             ToolbarView.ACTION_CLIPBOARD -> showPanel(Panel.CLIPBOARD)
             ToolbarView.ACTION_MENU -> showPanel(Panel.MENU)
             ToolbarView.ACTION_THEME -> {
-                prefs.theme = (prefs.theme + 1) % 3
+                // tayyor mavzu tanlangan bo'lsa — avval standart mavzuga qaytamiz
+                if (prefs.themePreset.isNotEmpty()) {
+                    prefs.themePreset = ""
+                    toast("Standart mavzu")
+                } else prefs.theme = (prefs.theme + 1) % 3
                 applyTheme(force = true)
                 if (panel == Panel.MENU) menuPanel.rebuild()
             }
@@ -1303,7 +1483,50 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 setFloating(!floatingOn)
                 if (panel == Panel.MENU) menuPanel.rebuild()
             }
+            ToolbarView.ACTION_EDIT -> showPanel(Panel.EDIT)
+            ToolbarView.ACTION_ONEHAND -> {
+                // o'chiq → o'ng qo'l → chap qo'l → o'chiq
+                setOneHand(when (prefs.oneHand) {
+                    0 -> 2
+                    2 -> 1
+                    else -> 0
+                })
+                toolbar.invalidate()
+            }
+            ToolbarView.ACTION_INCOGNITO -> {
+                if (prefs.incognito || !incognitoAuto) {
+                    prefs.incognito = !prefs.incognito
+                    editorInfo?.let { applyFieldType(it) }
+                    toast(if (incognitoActive) "Inkognito yoqildi: soʻzlar oʻrganilmaydi, bufer saqlanmaydi" else "Inkognito oʻchirildi")
+                } else {
+                    toast("Bu maxfiy oyna — inkognito oʻzi yoqilgan")
+                }
+                if (panel == Panel.MENU) menuPanel.rebuild()
+                toolbar.invalidate()
+            }
         }
+    }
+
+    // ================= kalkulyator =================
+
+    /** Oxirgi avtomatik yozilgan javob — darhol ⌫ bosilsa, butunlay o'chiriladi */
+    private var calcUndo: String? = null
+
+    /**
+     * "=" yozildi: undan oldingi ifoda to'g'ri bo'lsa ("15+20+40+50-30="), javob darhol yoziladi → "...=95".
+     * Noto'g'ri ifoda (masalan "30+4/0=") yoki shunchaki "2025=" — oddiy matn, hech narsa qo'shilmaydi.
+     */
+    private fun autoCalculate(ic: InputConnection) {
+        if (!prefs.calculator || variant == FieldVariant.PASSWORD || editorInfo == null) return
+        val b = textBefore(ic)
+        if (!b.endsWith("=")) return
+        val r = Calc.evaluateBefore(b) ?: return
+        // "2 + 2 =" — javobdan oldin ham bo'shliq; "2+2=" — bo'shliqsiz
+        val spaced = b.length >= 2 && b[b.length - 2] == ' '
+        val out = if (spaced) " " + r.value else r.value
+        ic.commitText(out, 1)
+        cCommit(out)
+        calcUndo = out
     }
 
     // ================= ☰ menyu (MenuPanelView.Host) =================
@@ -1341,6 +1564,11 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 rebuildLayout()
             }
             "floating" -> setFloating(prefs.floating)
+            "onehand" -> setOneHand(prefs.oneHand)
+            "incognito", "fancy" -> {
+                editorInfo?.let { applyFieldType(it) }
+                rebuildLayout()
+            }
         }
         toolbar.invalidate()
     }
@@ -1499,6 +1727,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         ic.commitText(emoji, 1)
         cCommit(emoji)
         autoSpaced = false
+        if (incognitoActive) return
         val recents = ArrayList<String>()
         recents.add(emoji)
         for (r in prefs.recentEmoji) if (r != emoji && recents.size < 36) recents.add(r)
@@ -1516,6 +1745,98 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     override fun onEmojiFeedback() = ime.feedback.key(KeyType.CHAR)
 
     override fun abcLabel(): String = lang.lettersLabel
+
+    override fun onEmojiKaomoji() = showPanel(Panel.KAOMOJI)
+
+    // ================= Kaomoji =================
+
+    override fun onKaomoji(text: String) {
+        val ic = ic() ?: return
+        markEdit()
+        ic.commitText(text, 1)
+        cCommit(text)
+        autoSpaced = false
+        if (incognitoActive) return
+        val recents = ArrayList<String>()
+        recents.add(text)
+        for (r in prefs.recentKaomoji) if (r != text && recents.size < 24) recents.add(r)
+        prefs.recentKaomoji = recents
+    }
+
+    override fun onKaomojiBackspace() = deleteBackward()
+
+    override fun onKaomojiAbc() = showPanel(Panel.KEYS)
+
+    override fun onKaomojiEmoji() = showPanel(Panel.EMOJI)
+
+    override fun onKaomojiFeedback() = ime.feedback.key(KeyType.CHAR)
+
+    // ================= Matn tahrirlash =================
+
+    override fun onEditFeedback() = ime.feedback.key(KeyType.CHAR)
+
+    override fun onEditAction(action: Int) {
+        val ic = ic() ?: return
+        markEdit()
+        autoSpaced = false
+        val sel = editSelecting
+        when (action) {
+            EditPanelView.LEFT -> sendKey(KeyEvent.KEYCODE_DPAD_LEFT, sel)
+            EditPanelView.RIGHT -> sendKey(KeyEvent.KEYCODE_DPAD_RIGHT, sel)
+            EditPanelView.UP -> sendKey(KeyEvent.KEYCODE_DPAD_UP, sel)
+            EditPanelView.DOWN -> sendKey(KeyEvent.KEYCODE_DPAD_DOWN, sel)
+            EditPanelView.LINE_START -> sendKey(KeyEvent.KEYCODE_MOVE_HOME, sel)
+            EditPanelView.LINE_END -> sendKey(KeyEvent.KEYCODE_MOVE_END, sel)
+            EditPanelView.DOC_START -> sendKey(KeyEvent.KEYCODE_MOVE_HOME, sel, ctrl = true)
+            EditPanelView.DOC_END -> sendKey(KeyEvent.KEYCODE_MOVE_END, sel, ctrl = true)
+            EditPanelView.SELECT -> editSelecting = !editSelecting
+            EditPanelView.SELECT_ALL -> {
+                ic.performContextMenuAction(android.R.id.selectAll)
+                editSelecting = true
+            }
+            EditPanelView.COPY -> {
+                ic.performContextMenuAction(android.R.id.copy)
+                editSelecting = false
+                toast("Nusxa olindi")
+            }
+            EditPanelView.CUT -> {
+                ic.performContextMenuAction(android.R.id.cut)
+                editSelecting = false
+            }
+            EditPanelView.PASTE -> {
+                ic.performContextMenuAction(android.R.id.paste)
+                editSelecting = false
+            }
+            // oddiy maydonlarda — menyu amali, brauzer kabi joylarda — Ctrl+Z
+            EditPanelView.UNDO -> if (!ic.performContextMenuAction(android.R.id.undo)) sendKey(KeyEvent.KEYCODE_Z, false, ctrl = true)
+            EditPanelView.REDO -> if (!ic.performContextMenuAction(android.R.id.redo)) sendKey(KeyEvent.KEYCODE_Z, true, ctrl = true)
+            EditPanelView.BACKSPACE -> deleteBackward()
+        }
+        cReset()
+        editPanel.invalidate()
+    }
+
+    /**
+     * Tugma hodisasini yuboradi; belgilash rejimida Shift bosib turilganday (strelkalar matnni belgilaydi),
+     * ctrl = true — Ctrl bilan (matn boshi/oxiri, undo).
+     */
+    private fun sendKey(code: Int, shift: Boolean, ctrl: Boolean = false) {
+        val ic = ic() ?: return
+        var meta = 0
+        if (shift) meta = meta or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        if (ctrl) meta = meta or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        val t = SystemClock.uptimeMillis()
+        val flags = KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
+        fun ev(action: Int, k: Int, m: Int) = KeyEvent(t, t, action, k, 0, m,
+            android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags)
+        val shiftMeta = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        if (shift) ic.sendKeyEvent(ev(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, shiftMeta))
+        if (ctrl) ic.sendKeyEvent(ev(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_CTRL_LEFT, meta))
+        ic.sendKeyEvent(ev(KeyEvent.ACTION_DOWN, code, meta))
+        ic.sendKeyEvent(ev(KeyEvent.ACTION_UP, code, meta))
+        if (ctrl) ic.sendKeyEvent(ev(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_CTRL_LEFT, if (shift) shiftMeta else 0))
+        if (shift) ic.sendKeyEvent(ev(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, 0))
+    }
 
     // ================= Bufer =================
 

@@ -285,7 +285,7 @@ object Layouts {
         rows.add(numberRow())
         rows.add(Row(listOf(
             sym("@"), sym("#", "№"), sym("$", "€", "£", "¥", "₽", "¢", "₩"), sym("_"), sym("&"),
-            sym("-", "–", "—", "·"), sym("+", "±"), sym("(", "<", "[", "{"), sym(")", ">", "]", "}"), sym("/", "\\", "|"),
+            sym("-", "–", "—", "·"), sym("+", "=", "±"), sym("(", "<", "[", "{"), sym(")", ">", "]", "}"), sym("/", "\\", "|"),
         )))
         rows.add(Row(listOf(
             Key(KeyType.SYMBOLS2, "=\\<", width = 1.3f),
@@ -324,7 +324,7 @@ object Layouts {
             Row(listOf(dial("1", "¹", "½", "¼"), dial("2", "²"), dial("3", "³", "¾"), n("-", "–", "—", "_"))),
             Row(listOf(dial("4"), dial("5"), dial("6"), n("+", "±"))),
             Row(listOf(dial("7"), dial("8"), dial("9"), Key(KeyType.BACKSPACE))),
-            Row(listOf(n("*", "×", "÷", "^"), dial("0", "+", "⁰"), n("#", "№", "%"), n("/", "=", "(", ")", ":"))),
+            Row(listOf(n("*", "×", "÷", "^"), dial("0", "+", "⁰"), n("=", "#", "№", "%"), n("/", "÷", "(", ")", ":"))),
             bottomRow(KeyType.LETTERS, lang.lettersLabel, lang, o, Key(KeyType.SYMBOLS, "#+=", width = 1.1f)),
         )
         return KeyboardLayout(LayoutKind.NUMBERS, lang, rows)

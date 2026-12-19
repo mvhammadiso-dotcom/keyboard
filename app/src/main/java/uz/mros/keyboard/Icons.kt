@@ -644,4 +644,181 @@ object Icons {
             c.drawLine(cx + 0.2f * s, cy - 0.04f * s, cx, cy + 0.16f * s, p)
         }
     }
+
+    /** Matn kursori (I) va ikki tomonga strelka — matn tahrirlash paneli */
+    fun textCursor(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            c.drawLine(cx, cy - 0.38f * s, cx, cy + 0.38f * s, p)
+            c.drawLine(cx - 0.12f * s, cy - 0.42f * s, cx + 0.12f * s, cy - 0.42f * s, p)
+            c.drawLine(cx - 0.12f * s, cy + 0.42f * s, cx + 0.12f * s, cy + 0.42f * s, p)
+            path.reset()
+            path.moveTo(cx - 0.3f * s, cy - 0.14f * s); path.lineTo(cx - 0.44f * s, cy); path.lineTo(cx - 0.3f * s, cy + 0.14f * s)
+            path.moveTo(cx + 0.3f * s, cy - 0.14f * s); path.lineTo(cx + 0.44f * s, cy); path.lineTo(cx + 0.3f * s, cy + 0.14f * s)
+            c.drawPath(path, p)
+        }
+    }
+
+    /** Bir qo'lda yozish: telefon ichida bir tomonga surilgan klaviatura */
+    fun oneHand(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint, right: Boolean = true) {
+        stroke(p) {
+            oval.set(cx - 0.3f * s, cy - 0.44f * s, cx + 0.3f * s, cy + 0.44f * s)
+            c.drawRoundRect(oval, 0.1f * s, 0.1f * s, p)
+        }
+        fill(p) {
+            val l = if (right) cx - 0.08f * s else cx - 0.22f * s
+            oval.set(l, cy + 0.06f * s, l + 0.3f * s, cy + 0.32f * s)
+            c.drawRoundRect(oval, 0.04f * s, 0.04f * s, p)
+        }
+    }
+
+    /** Inkognito: shlyapa va ko'zoynak */
+    fun incognito(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        fill(p) {
+            path.reset()
+            path.moveTo(cx - 0.3f * s, cy - 0.04f * s)
+            path.lineTo(cx - 0.2f * s, cy - 0.4f * s)
+            path.lineTo(cx, cy - 0.32f * s)
+            path.lineTo(cx + 0.2f * s, cy - 0.4f * s)
+            path.lineTo(cx + 0.3f * s, cy - 0.04f * s)
+            path.close()
+            c.drawPath(path, p)
+            oval.set(cx - 0.5f * s, cy - 0.08f * s, cx + 0.5f * s, cy + 0.02f * s)
+            c.drawRoundRect(oval, 0.05f * s, 0.05f * s, p)
+        }
+        stroke(p) {
+            c.drawCircle(cx - 0.2f * s, cy + 0.26f * s, 0.14f * s, p)
+            c.drawCircle(cx + 0.2f * s, cy + 0.26f * s, 0.14f * s, p)
+            c.drawLine(cx - 0.06f * s, cy + 0.24f * s, cx + 0.06f * s, cy + 0.24f * s, p)
+        }
+    }
+
+    /** Orqaga qaytarish (undo); mirror = true — qaytadan bajarish (redo) */
+    fun undo(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint, mirror: Boolean = false) {
+        c.save()
+        if (mirror) c.scale(-1f, 1f, cx, cy)
+        stroke(p) {
+            path.reset()
+            path.moveTo(cx - 0.34f * s, cy - 0.12f * s)
+            path.lineTo(cx + 0.12f * s, cy - 0.12f * s)
+            path.cubicTo(cx + 0.5f * s, cy - 0.12f * s, cx + 0.5f * s, cy + 0.36f * s, cx + 0.12f * s, cy + 0.36f * s)
+            path.lineTo(cx - 0.1f * s, cy + 0.36f * s)
+            c.drawPath(path, p)
+            path.reset()
+            path.moveTo(cx - 0.16f * s, cy - 0.32f * s)
+            path.lineTo(cx - 0.36f * s, cy - 0.12f * s)
+            path.lineTo(cx - 0.16f * s, cy + 0.08f * s)
+            c.drawPath(path, p)
+        }
+        c.restore()
+    }
+
+    /** Nusxa olish: ikki varaq */
+    fun copy(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            oval.set(cx - 0.18f * s, cy - 0.22f * s, cx + 0.36f * s, cy + 0.42f * s)
+            c.drawRoundRect(oval, 0.08f * s, 0.08f * s, p)
+            path.reset()
+            path.moveTo(cx + 0.1f * s, cy - 0.32f * s)
+            path.lineTo(cx + 0.1f * s, cy - 0.36f * s)
+            path.quadTo(cx + 0.1f * s, cy - 0.42f * s, cx + 0.04f * s, cy - 0.42f * s)
+            path.lineTo(cx - 0.3f * s, cy - 0.42f * s)
+            path.quadTo(cx - 0.36f * s, cy - 0.42f * s, cx - 0.36f * s, cy - 0.36f * s)
+            path.lineTo(cx - 0.36f * s, cy + 0.16f * s)
+            path.quadTo(cx - 0.36f * s, cy + 0.22f * s, cx - 0.3f * s, cy + 0.22f * s)
+            path.lineTo(cx - 0.26f * s, cy + 0.22f * s)
+            c.drawPath(path, p)
+        }
+    }
+
+    /** Kesish: qaychi */
+    fun cut(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            c.drawCircle(cx - 0.22f * s, cy + 0.26f * s, 0.13f * s, p)
+            c.drawCircle(cx + 0.22f * s, cy + 0.26f * s, 0.13f * s, p)
+            c.drawLine(cx - 0.13f * s, cy + 0.16f * s, cx + 0.2f * s, cy - 0.42f * s, p)
+            c.drawLine(cx + 0.13f * s, cy + 0.16f * s, cx - 0.2f * s, cy - 0.42f * s, p)
+        }
+    }
+
+    /** Qo'yish: bufer taxtasi ustida varaq */
+    fun paste(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            oval.set(cx - 0.34f * s, cy - 0.34f * s, cx + 0.26f * s, cy + 0.44f * s)
+            c.drawRoundRect(oval, 0.08f * s, 0.08f * s, p)
+            oval.set(cx - 0.16f * s, cy - 0.44f * s, cx + 0.08f * s, cy - 0.28f * s)
+            c.drawRoundRect(oval, 0.05f * s, 0.05f * s, p)
+            c.drawLine(cx - 0.18f * s, cy - 0.04f * s, cx + 0.1f * s, cy - 0.04f * s, p)
+            c.drawLine(cx - 0.18f * s, cy + 0.14f * s, cx + 0.02f * s, cy + 0.14f * s, p)
+        }
+    }
+
+    /** Hammasini belgilash: nuqtali ramka */
+    fun selectAll(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            val e = 0.4f * s
+            val a = 0.14f * s
+            path.reset()
+            path.moveTo(cx - e, cy - e + a); path.lineTo(cx - e, cy - e); path.lineTo(cx - e + a, cy - e)
+            path.moveTo(cx + e - a, cy - e); path.lineTo(cx + e, cy - e); path.lineTo(cx + e, cy - e + a)
+            path.moveTo(cx + e, cy + e - a); path.lineTo(cx + e, cy + e); path.lineTo(cx + e - a, cy + e)
+            path.moveTo(cx - e + a, cy + e); path.lineTo(cx - e, cy + e); path.lineTo(cx - e, cy + e - a)
+            c.drawPath(path, p)
+            c.drawLine(cx - 0.2f * s, cy - 0.1f * s, cx + 0.2f * s, cy - 0.1f * s, p)
+            c.drawLine(cx - 0.2f * s, cy + 0.1f * s, cx + 0.1f * s, cy + 0.1f * s, p)
+        }
+    }
+
+    /** Chiziqqa qadar strelka: dir = -1 chapga (boshiga), 1 o'ngga (oxiriga) */
+    fun arrowToBar(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint, dir: Int) {
+        c.save()
+        if (dir < 0) c.scale(-1f, 1f, cx, cy)
+        stroke(p) {
+            c.drawLine(cx - 0.38f * s, cy, cx + 0.22f * s, cy, p)
+            path.reset()
+            path.moveTo(cx - 0.02f * s, cy - 0.24f * s)
+            path.lineTo(cx + 0.22f * s, cy)
+            path.lineTo(cx - 0.02f * s, cy + 0.24f * s)
+            c.drawPath(path, p)
+            c.drawLine(cx + 0.4f * s, cy - 0.32f * s, cx + 0.4f * s, cy + 0.32f * s, p)
+        }
+        c.restore()
+    }
+
+    /** Ikki tomonga kengaytirish (bir qo'l rejimidan chiqish) */
+    fun expand(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            c.drawLine(cx - 0.42f * s, cy, cx + 0.42f * s, cy, p)
+            path.reset()
+            path.moveTo(cx - 0.24f * s, cy - 0.18f * s); path.lineTo(cx - 0.42f * s, cy); path.lineTo(cx - 0.24f * s, cy + 0.18f * s)
+            path.moveTo(cx + 0.24f * s, cy - 0.18f * s); path.lineTo(cx + 0.42f * s, cy); path.lineTo(cx + 0.24f * s, cy + 0.18f * s)
+            c.drawPath(path, p)
+            c.drawLine(cx - 0.5f * s, cy - 0.34f * s, cx - 0.5f * s, cy + 0.34f * s, p)
+            c.drawLine(cx + 0.5f * s, cy - 0.34f * s, cx + 0.5f * s, cy + 0.34f * s, p)
+        }
+    }
+
+    /** Boshqa tomonga o'tkazish (⇄) */
+    fun swapSides(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            c.drawLine(cx - 0.4f * s, cy - 0.16f * s, cx + 0.4f * s, cy - 0.16f * s, p)
+            c.drawLine(cx - 0.4f * s, cy + 0.16f * s, cx + 0.4f * s, cy + 0.16f * s, p)
+            path.reset()
+            path.moveTo(cx + 0.22f * s, cy - 0.34f * s); path.lineTo(cx + 0.4f * s, cy - 0.16f * s); path.lineTo(cx + 0.22f * s, cy + 0.02f * s)
+            path.moveTo(cx - 0.22f * s, cy - 0.02f * s); path.lineTo(cx - 0.4f * s, cy + 0.16f * s); path.lineTo(cx - 0.22f * s, cy + 0.34f * s)
+            c.drawPath(path, p)
+        }
+    }
+
+    /** Kalkulyator */
+    fun calculator(c: Canvas, cx: Float, cy: Float, s: Float, p: Paint) {
+        stroke(p) {
+            oval.set(cx - 0.32f * s, cy - 0.44f * s, cx + 0.32f * s, cy + 0.44f * s)
+            c.drawRoundRect(oval, 0.08f * s, 0.08f * s, p)
+            oval.set(cx - 0.18f * s, cy - 0.3f * s, cx + 0.18f * s, cy - 0.12f * s)
+            c.drawRect(oval, p)
+        }
+        fill(p) {
+            for (r in 0..1) for (col in -1..1) c.drawCircle(cx + col * 0.15f * s, cy + 0.06f * s + r * 0.18f * s, 0.045f * s, p)
+        }
+    }
 }

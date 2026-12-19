@@ -14,20 +14,38 @@ import android.graphics.Shader
  * Tugmalar shaffof shisha: orqadagi rangli yorug'lik ular orqali ko'rinadi,
  * yuqori va pastki qirralari yaltiraydi (shisha qalinligi), ustida diagonal yaltirash bor.
  */
-class GlassTheme(val dark: Boolean, val density: Float, val photo: Boolean = false) {
+class GlassTheme(
+    val dark: Boolean,
+    val density: Float,
+    val photo: Boolean = false,
+    /** Tayyor mavzu (null — standart oq/qora) */
+    val preset: ThemePreset? = null,
+    /** Tugmalar atrofida RGB (kamalak) yorug'lik */
+    val rgb: Boolean = false,
+    /** Kamalak gradienti eni (ekran kengligi, px) */
+    rgbSpan: Float = 1080f,
+) {
 
     /** Fon rasmi bo'lsa tugmalar biroz shaffof — rasm ular orqali ham ko'rinadi */
-    private fun keyAlpha(c: Int, a: Int): Int = if (photo) (c and 0x00FFFFFF) or (a shl 24) else c
+    private fun keyAlpha(c: Int, a: Int): Int = when {
+        !photo -> c
+        // tayyor mavzuning shaffof tugmalari o'zicha qoladi (aks holda rasm ustida oppoq bo'lib ketardi)
+        preset != null && (c ushr 24) < 0xFF -> c
+        else -> (c and 0x00FFFFFF) or (a shl 24)
+    }
 
     fun dp(v: Float) = v * density
 
     // --- Orqa fon ---
     // Qorongʻi: AMOLED — toza qora fon (piksellar oʻchadi), grafit tugmalar.
     // Yorugʻ: oddiy oq — oppoq tugmalar, ostida yumshoq soya (3D).
-    val bgTop: Int = if (dark) 0xFF000000.toInt() else 0xFFF3F4F7.toInt()
-    val bgBottom: Int = if (dark) 0xFF000000.toInt() else 0xFFEBEDF1.toInt()
+    // Tayyor mavzu: o'z gradienti.
+    val bgColors: IntArray = preset?.bg?.copyOf()
+        ?: if (dark) intArrayOf(0xFF000000.toInt(), 0xFF000000.toInt()) else intArrayOf(0xFFF3F4F7.toInt(), 0xFFEBEDF1.toInt())
+    val bgTop: Int = bgColors.first()
+    val bgBottom: Int = bgColors.last()
     /** Xiralashtirish (blur) yoqilganda shaffof tus */
-    val blurTint: Int = if (dark) 0xE6000000.toInt() else 0xE6F3F4F7.toInt()
+    val blurTint: Int = (bgColors[bgColors.size / 2] and 0x00FFFFFF) or (0xE6 shl 24)
     // rangli dog'lar yo'q — toza, premium fon
     private val blobCyan = 0
     private val blobViolet = 0
@@ -36,33 +54,56 @@ class GlassTheme(val dark: Boolean, val density: Float, val photo: Boolean = fal
     else intArrayOf(0x593FB6F5, 0x4D8E6CFF, 0x4D4FC3F7)
 
     // --- Tugmalar ---
-    private val charTop = keyAlpha(if (dark) 0xFF2B2B2F.toInt() else 0xFFFFFFFF.toInt(), if (dark) 0xB8 else 0xD9)
-    private val charBottom = keyAlpha(if (dark) 0xFF1F1F22.toInt() else 0xFFFAFAFC.toInt(), if (dark) 0xB8 else 0xD9)
-    private val funcTop = keyAlpha(if (dark) 0xFF18181B.toInt() else 0xFFE2E5EA.toInt(), if (dark) 0x99 else 0xB3)
-    private val funcBottom = keyAlpha(if (dark) 0xFF111113.toInt() else 0xFFD8DBE1.toInt(), if (dark) 0x99 else 0xB3)
-    private val accentTop = 0xFF4FB0FF.toInt()
-    private val accentBottom = 0xFF0A6CFF.toInt()
+    private val charTop = keyAlpha(preset?.char ?: if (dark) 0xFF2B2B2F.toInt() else 0xFFFFFFFF.toInt(), if (dark) 0xB8 else 0xD9)
+    private val charBottom = keyAlpha(preset?.let { Themes.blend(it.char, if (dark) 0xFF000000.toInt() else 0xFFFFFFFF.toInt(), 0.06f) }
+        ?: if (dark) 0xFF1F1F22.toInt() else 0xFFFAFAFC.toInt(), if (dark) 0xB8 else 0xD9)
+    private val funcTop = keyAlpha(preset?.func ?: if (dark) 0xFF18181B.toInt() else 0xFFE2E5EA.toInt(), if (dark) 0x99 else 0xB3)
+    private val funcBottom = keyAlpha(preset?.let { Themes.blend(it.func, 0xFF000000.toInt(), 0.05f) }
+        ?: if (dark) 0xFF111113.toInt() else 0xFFD8DBE1.toInt(), if (dark) 0x99 else 0xB3)
+    private val accentTop = preset?.accentTop ?: 0xFF4FB0FF.toInt()
+    private val accentBottom = preset?.accentBottom ?: 0xFF0A6CFF.toInt()
     private val rimTop = if (dark) 0x40FFFFFF else 0xFFFFFFFF.toInt()
     private val rimMid = if (dark) 0x0AFFFFFF else 0x00FFFFFF
     private val rimBottom = if (dark) 0x14FFFFFF else 0x12000000
     private val highlight = if (dark) 0x14FFFFFF else 0x00FFFFFF
-    val shadow: Int = if (dark) 0xFF000000.toInt() else 0x2E2A3140
+    val shadow: Int = when {
+        preset != null -> if (dark) 0x59000000 else 0x241A1030
+        dark -> 0xFF000000.toInt()
+        else -> 0x2E2A3140
+    }
     val pressedChar: Int = if (dark) 0x2EFFFFFF else 0x1A000000
     val pressedFunc: Int = if (dark) 0x33FFFFFF else 0x14000000
 
-    val text: Int = if (dark) 0xFFF5F5F7.toInt() else 0xFF111214.toInt()
-    val textSecondary: Int = if (dark) 0x8CFFFFFF.toInt() else 0x80111214.toInt()
+    val text: Int = preset?.text ?: if (dark) 0xFFF5F5F7.toInt() else 0xFF111214.toInt()
+    val textSecondary: Int = (text and 0x00FFFFFF) or ((if (dark) 0x8C else 0x80) shl 24)
     val textAccent: Int = 0xFFFFFFFF.toInt()
-    val accent: Int = 0xFF0A84FF.toInt()
+    val accent: Int = preset?.accentBottom ?: 0xFF0A84FF.toInt()
     /** Raqam ostidagi harflar (telefon teruvchisi kabi yashil-kulrang) */
     val subAccent: Int = if (dark) 0xFF9CC7A9.toInt() else 0xFF7FA98C.toInt()
-    val divider: Int = if (dark) 0x26FFFFFF else 0x1F000000
-    val icon: Int = if (dark) 0xEBFFFFFF.toInt() else 0xE0111214.toInt()
+    val divider: Int = if (preset != null) (text and 0x00FFFFFF) or ((if (dark) 0x26 else 0x1F) shl 24)
+    else if (dark) 0x26FFFFFF else 0x1F000000
+    val icon: Int = (text and 0x00FFFFFF) or ((if (dark) 0xEB else 0xE0) shl 24)
     val rippleColor: Int = if (dark) 0x8CFFFFFF.toInt() else 0x664FB8F5
 
     // --- Popup / balon ---
-    private val bubbleTop = if (dark) 0xFF3A3A3F.toInt() else 0xFFFFFFFF.toInt()
-    private val bubbleBottom = if (dark) 0xFF2C2C31.toInt() else 0xFFF6F7F9.toInt()
+    private val bubbleTop = preset?.let { if (dark) Themes.blend(it.bg[it.bg.size / 2] or 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0.2f) else 0xFFFFFFFF.toInt() }
+        ?: if (dark) 0xFF3A3A3F.toInt() else 0xFFFFFFFF.toInt()
+    private val bubbleBottom = preset?.let { if (dark) Themes.blend(it.bg[it.bg.size / 2] or 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0.12f) else 0xFFF6F7F9.toInt() }
+        ?: if (dark) 0xFF2C2C31.toInt() else 0xFFF6F7F9.toInt()
+
+    // --- RGB qirralar ---
+    private val rgbShader: Shader? = if (rgb) LinearGradient(0f, 0f, rgbSpan.coerceAtLeast(1f), 0f, Themes.RAINBOW, null, Shader.TileMode.MIRROR) else null
+    private val rgbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = density * 1.5f
+        shader = rgbShader
+    }
+    private val rgbGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = density * 4f
+        shader = rgbShader
+        alpha = if (dark) 0x59 else 0x40
+    }
 
     enum class Fill { CHAR, FUNC, ACCENT, BUBBLE, PILL }
 
@@ -125,6 +166,7 @@ class GlassTheme(val dark: Boolean, val density: Float, val photo: Boolean = fal
             tmp.set(r.left, r.top + dp(1.2f), r.right, r.bottom + dp(1.2f))
             c.drawRoundRect(tmp, radius, radius, solidPaint)
         }
+        if (rgbShader != null) c.drawRoundRect(r, radius, radius, rgbGlowPaint)
         val sh = shaders.getValue(fill)
         bindV(sh, r)
         fillPaint.shader = sh
@@ -147,6 +189,12 @@ class GlassTheme(val dark: Boolean, val density: Float, val photo: Boolean = fal
             c.drawRoundRect(r, radius, radius, solidPaint)
         }
 
+        if (rgbShader != null) {
+            val inset = rgbPaint.strokeWidth / 2f
+            tmp.set(r.left + inset, r.top + inset, r.right - inset, r.bottom - inset)
+            c.drawRoundRect(tmp, radius, radius, rgbPaint)
+            return
+        }
         val rs = if (fill == Fill.ACCENT) accentRimShader else rimShader
         bindV(rs, r)
         rimPaint.shader = rs
@@ -205,7 +253,8 @@ class GlassTheme(val dark: Boolean, val density: Float, val photo: Boolean = fal
         if (!translucent) {
             if (w != bgW || h != bgH || bgShader == null) {
                 bgW = w; bgH = h
-                bgShader = LinearGradient(0f, 0f, 0f, fh, bgTop, bgBottom, Shader.TileMode.CLAMP)
+                // tayyor mavzu: biroz qiya gradient (chap yuqoridan o'ng pastga)
+                bgShader = LinearGradient(0f, 0f, if (preset != null) fw * 0.35f else 0f, fh, bgColors, null, Shader.TileMode.CLAMP)
             }
             bgPaint.shader = bgShader
             c.drawRect(0f, 0f, fw, fh, bgPaint)

@@ -188,6 +188,51 @@ class Prefs(context: Context) {
         get() = i("voice_mode", 0)
         set(v) = setI("voice_mode", v)
 
+    // ---- mavzular to'plami ----
+    /** Tayyor mavzu id'si (Themes.all); "" — standart (Tizim / Oq / Qora) */
+    var themePreset: String
+        get() = s("theme_preset", "")
+        set(v) = setS("theme_preset", v)
+
+    /** Tugmalar atrofida RGB (kamalak) yorug'lik */
+    var rgbKeys: Boolean
+        get() = b("rgb_keys", false)
+        set(v) = setB("rgb_keys", v)
+
+    /** Chiroyli shrift uslubi (FancyText.styles indeksi); 0 — oddiy */
+    var fancyStyle: Int
+        get() = i("fancy_style", 0)
+        set(v) = setI("fancy_style", v)
+
+    /** Bir qo'lda yozish: 0 o'chiq, 1 chap qo'l, 2 o'ng qo'l */
+    var oneHand: Int
+        get() = i("one_hand", 0)
+        set(v) = setI("one_hand", v)
+
+    /** Bir qo'l rejimida klaviatura kengligi, % */
+    var oneHandWidth: Int
+        get() = i("one_hand_width", 80)
+        set(v) = setI("one_hand_width", v)
+
+    /** Inkognito: qo'lda yoqilgan (so'z o'rganmaydi, buferga saqlamaydi) */
+    var incognito: Boolean
+        get() = b("incognito", false)
+        set(v) = setB("incognito", v)
+
+    /** Brauzerning maxfiy oynasida inkognito o'zi yoqilsin */
+    var incognitoAuto: Boolean
+        get() = b("incognito_auto", true)
+        set(v) = setB("incognito_auto", v)
+
+    /** "12+5=" yozilganda javob taklif qatorida chiqsin */
+    var calculator: Boolean
+        get() = b("calculator", true)
+        set(v) = setB("calculator", v)
+
+    var recentKaomoji: List<String>
+        get() = s("recent_kaomoji", "").split(SEP).filter { it.isNotEmpty() }
+        set(v) = setS("recent_kaomoji", v.joinToString(SEP))
+
     // ---- tarjimon ----
     /** "auto" yoki til kodi */
     var translateFrom: String

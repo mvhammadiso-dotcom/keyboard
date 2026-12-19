@@ -31,6 +31,10 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
         val gameActive: Boolean
         /** Suzuvchi klaviatura */
         val isFloating: Boolean
+        /** Inkognito yoqiq (so'z o'rganilmaydi, bufer saqlanmaydi) */
+        val incognitoActive: Boolean
+        /** Bir qo'l rejimi: 0 o'chiq, 1 chap, 2 o'ng */
+        val oneHandMode: Int
         fun onToolbarAction(action: Int)
         fun onSuggestionPicked(text: String, isTyped: Boolean)
     }
@@ -52,9 +56,12 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
         const val ACTION_VOICE_LANG = 14
         const val ACTION_GAME = 15
         const val ACTION_FLOAT = 16
+        const val ACTION_EDIT = 17
+        const val ACTION_ONEHAND = 18
+        const val ACTION_INCOGNITO = 19
     }
 
-    enum class Mode { NORMAL, CLIPBOARD, MENU, VOICE }
+    enum class Mode { NORMAL, CLIPBOARD, MENU, VOICE, EDIT }
 
     private val density = resources.displayMetrics.density
     private fun dp(v: Float) = v * density
@@ -114,11 +121,23 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                 items.add(Item(ACTION_VOICE_LANG, RectF(stop.left - dp(4f) - lw, 0f, stop.left - dp(4f), h), host.voiceLangLabel))
             }
             mode == Mode.MENU -> {
-                val floatL = w - dp(10f) - btn * 3
-                items.add(Item(ACTION_BACK, RectF(dp(4f), 0f, minOf(dp(4f) + btn * 3.4f, floatL - dp(2f)), h)))
-                items.add(Item(ACTION_FLOAT, RectF(floatL, 0f, floatL + btn, h)))
-                items.add(Item(ACTION_THEME, RectF(w - dp(8f) - btn * 2, 0f, w - dp(8f) - btn, h)))
-                items.add(Item(ACTION_HIDE, RectF(w - dp(6f) - btn, 0f, w - dp(6f), h)))
+                // o'ngdan chapga: yopish, mavzu, suzuvchi, bir qo'l, inkognito (sig'ganicha)
+                var r = w - dp(6f)
+                val right = ArrayList<Item>()
+                val minBack = dp(4f) + btn * 1.2f
+                for (a in intArrayOf(ACTION_HIDE, ACTION_THEME, ACTION_FLOAT, ACTION_ONEHAND, ACTION_INCOGNITO)) {
+                    if (a == ACTION_ONEHAND && host.isFloating) continue
+                    if (r - btn < minBack && a != ACTION_HIDE) break
+                    right.add(Item(a, RectF(r - btn, 0f, r, h)))
+                    r -= btn + dp(1f)
+                }
+                items.add(Item(ACTION_BACK, RectF(dp(4f), 0f, minOf(dp(4f) + btn * 3.4f, r - dp(2f)), h)))
+                items.addAll(right)
+            }
+            mode == Mode.EDIT -> {
+                val hideL = w - dp(6f) - btn
+                items.add(Item(ACTION_BACK, RectF(dp(4f), 0f, minOf(dp(4f) + btn * 4.6f, hideL - dp(2f)), h)))
+                items.add(Item(ACTION_HIDE, RectF(hideL, 0f, w - dp(6f), h)))
             }
             showingSuggestions() -> {
                 val slotW = w / 3f
@@ -146,6 +165,11 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                     items.add(Item(a, RectF(x, 0f, x + btn, h)))
                     x += btn + dp(2f)
                 }
+                // inkognito belgisi (bosilsa — o'chadi)
+                if (host.incognitoActive && fits(btn)) {
+                    items.add(Item(ACTION_INCOGNITO, RectF(x, 0f, x + btn, h)))
+                    x += btn + dp(2f)
+                }
                 if (host.langShort.isNotEmpty() && fits(dp(58f))) {
                     val chipW = dp(58f)
                     items.add(Item(ACTION_LANG, RectF(x, 0f, x + chipW, h)))
@@ -163,8 +187,13 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                         x += btn + dp(2f)
                     }
                     // ovoz bilan yozish
-                    if (fits(btn)) items.add(Item(ACTION_VOICE, RectF(x, 0f, x + btn, h)))
+                    if (fits(btn)) {
+                        items.add(Item(ACTION_VOICE, RectF(x, 0f, x + btn, h)))
+                        x += btn + dp(2f)
+                    }
                 }
+                // matn tahrirlash paneli
+                if (fits(btn)) items.add(Item(ACTION_EDIT, RectF(x, 0f, x + btn, h)))
                 items.add(Item(ACTION_HIDE, RectF(hideL, 0f, w - dp(6f), h)))
             }
         }
@@ -201,6 +230,23 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                 ACTION_FLOAT -> {
                     if (host.isFloating) iconPaint.color = g.accent
                     Icons.floating(c, cx, cy, s, iconPaint)
+                    iconPaint.color = g.icon
+                }
+                ACTION_EDIT -> Icons.textCursor(c, cx, cy, s, iconPaint)
+                ACTION_ONEHAND -> {
+                    if (host.oneHandMode != 0) iconPaint.color = g.accent
+                    Icons.oneHand(c, cx, cy, s, iconPaint, host.oneHandMode != 1)
+                    iconPaint.color = g.icon
+                }
+                ACTION_INCOGNITO -> {
+                    if (host.incognitoActive) {
+                        if (mode == Mode.NORMAL) {
+                            tmp.set(cx - dp(17f), cy - dp(14f), cx + dp(17f), cy + dp(14f))
+                            g.fillRound(c, tmp, dp(14f), GlassTheme.scaleAlpha(g.accent, 0.18f))
+                        }
+                        iconPaint.color = g.accent
+                    }
+                    Icons.incognito(c, cx, cy, dp(20f), iconPaint)
                     iconPaint.color = g.icon
                 }
                 ACTION_DISMISS_CLIP -> Icons.close(c, cx, cy, dp(15f), iconPaint)
@@ -246,7 +292,13 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
                 ACTION_BACK -> {
                     Icons.chevronLeft(c, it.rect.left + dp(16f), cy, s, iconPaint)
                     boldPaint.textAlign = Paint.Align.LEFT
-                    c.drawText(if (mode == Mode.MENU) "Sozlamalar" else "Bufer", it.rect.left + dp(30f), cy - (boldPaint.descent() + boldPaint.ascent()) / 2f, boldPaint)
+                    val label = when (mode) {
+                        Mode.MENU -> "Sozlamalar"
+                        Mode.EDIT -> "Matn tahrirlash"
+                        else -> "Bufer"
+                    }
+                    val t = TextUtils.ellipsize(label, boldPaint, it.rect.width() - dp(34f), TextUtils.TruncateAt.END).toString()
+                    c.drawText(t, it.rect.left + dp(30f), cy - (boldPaint.descent() + boldPaint.ascent()) / 2f, boldPaint)
                     boldPaint.textAlign = Paint.Align.CENTER
                 }
                 0 -> {

@@ -59,6 +59,11 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
 
     private class Action(val icon: String, val title: String, val sub: String?, val run: () -> Unit) : Item()
 
+    /** Tayyor mavzular: rangli doirachalar to'ri */
+    private class Swatches(val ids: List<String>) : Item() {
+        val cells = ArrayList<RectF>()
+    }
+
     private val items = ArrayList<Item>()
     private var contentH = 0f
 
@@ -98,8 +103,21 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
             items.add(Toggle("🕹️", "Shu ilovada game", { host.gameActive }, { host.setGameHere(it) }, "game"))
         }
         items.add(Toggle("📐", "Game: ixcham klaviatura", { p.gameCompact }, { p.gameCompact = it }, "gamesize"))
+        items.add(Segment("🤚", "Bir qoʻlda", listOf("Oʻchiq", "Chap", "Oʻng"), { p.oneHand }, { true },
+            { p.oneHand = it }, "onehand"))
+        items.add(Toggle("🕶️", "Inkognito", { p.incognito }, { p.incognito = it }, "incognito"))
+        items.add(Header("MAVZULAR"))
+        items.add(Swatches(listOf("") + Themes.all.map { it.id }))
+        items.add(Toggle("🌈", "RGB tugmalar", { p.rgbKeys }, { p.rgbKeys = it }, "theme"))
         items.add(Header("KOʻRINISH"))
-        items.add(Segment("🎨", "Mavzu", listOf("Tizim", "Oq", "Qora"), { p.theme }, { true }, { p.theme = it }, "theme"))
+        if (p.themePreset.isEmpty()) {
+            items.add(Segment("🎨", "Mavzu", listOf("Tizim", "Oq", "Qora"), { p.theme }, { true }, { p.theme = it }, "theme"))
+        }
+        items.add(Action("🔤", "Chiroyli shrift", FancyText.apply(p.fancyStyle, FancyText.nameOf(p.fancyStyle)) + "  ·  bosing — keyingisi") {
+            p.fancyStyle = (p.fancyStyle + 1) % FancyText.styles.size
+            host.onMenuChanged("fancy")
+            rebuild()
+        })
         items.add(Segment("😀", "Emoji", listOf("3D Noto", "Tizim", "Shaxsiy"), { p.emojiStyle }, { i ->
             if (i == 2 && !CustomFont.exists(context)) {
                 toast("Shaxsiy shrift yuklanmagan — ilovada TTF faylni tanlang")
@@ -130,6 +148,7 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
         items.add(Toggle("🧠", "Soʻzlarni oʻrganish", { p.learnWords }, { p.learnWords = it }, "suggest"))
         items.add(Toggle("🅰️", "Avtomatik bosh harf", { p.autoCap }, { p.autoCap = it }, "typing"))
         items.add(Toggle("⏺️", "Ikki boʻshliq = nuqta", { p.doubleSpacePeriod }, { p.doubleSpacePeriod = it }, "typing"))
+        items.add(Toggle("🧮", "Kalkulyator (4+7=11)", { p.calculator }, { p.calculator = it }, "calc"))
         items.add(Segment("✏️", "Tutuq", listOf("oʻ gʻ", "o' g'"), { p.apostropheStyle }, { true },
             { p.apostropheStyle = it }, "layout"))
 
@@ -157,11 +176,28 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
         }
     }
 
+    private val swatchCell get() = dp(46f)
+
     private fun layoutItems() {
         var y = gap
         val w = width.toFloat()
         for (it in items) {
-            val h = if (it is Header) headerH else rowH
+            val h = when (it) {
+                is Header -> headerH
+                is Swatches -> {
+                    val cols = ((w - 2 * padX - dp(12f)) / swatchCell).toInt().coerceAtLeast(1)
+                    val rows = (it.ids.size + cols - 1) / cols
+                    val cw = (w - 2 * padX - dp(12f)) / cols
+                    it.cells.clear()
+                    for (i in it.ids.indices) {
+                        val l = padX + dp(6f) + (i % cols) * cw
+                        val t = y + dp(6f) + (i / cols) * swatchCell
+                        it.cells.add(RectF(l, t, l + cw, t + swatchCell))
+                    }
+                    rows * swatchCell + dp(12f)
+                }
+                else -> rowH
+            }
             it.rect.set(padX, y, w - padX, y + h)
             y += h + (if (it is Header) 0f else gap)
         }
@@ -283,6 +319,7 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
                 c.drawText("${it.get()}${it.unit}", tmp.centerX(), cy(segPaint, tmp.centerY()), segPaint)
                 segPaint.textSize = dp(12.5f)
             }
+            is Swatches -> drawSwatches(c, it, g)
             is Action -> {
                 drawIcon(c, it.icon, r)
                 drawTitle(c, it.title, it.sub, r, r.width() - dp(80f), g)
@@ -292,6 +329,47 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
                 segPaint.textSize = dp(12.5f)
             }
             is Header -> {}
+        }
+    }
+
+    private val swatchPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private fun drawSwatches(c: Canvas, it: Swatches, g: GlassTheme) {
+        val cur = host.prefs.themePreset
+        val rad = min(dp(17f), swatchCell * 0.37f)
+        for ((i, id) in it.ids.withIndex()) {
+            val cell = it.cells.getOrNull(i) ?: continue
+            val cx = cell.centerX()
+            val cyy = cell.centerY()
+            val preset = Themes.byId(id)
+            swatchPaint.style = Paint.Style.FILL
+            if (preset == null) {
+                // standart: yarmi oq, yarmi qora
+                tmp2.set(cx - rad, cyy - rad, cx + rad, cyy + rad)
+                swatchPaint.shader = null
+                swatchPaint.color = 0xFFF3F4F7.toInt()
+                c.drawArc(tmp2, 90f, 180f, true, swatchPaint)
+                swatchPaint.color = 0xFF000000.toInt()
+                c.drawArc(tmp2, -90f, 180f, true, swatchPaint)
+            } else {
+                swatchPaint.shader = android.graphics.LinearGradient(cx - rad, cyy - rad, cx + rad * 0.4f, cyy + rad,
+                    preset.bg, null, android.graphics.Shader.TileMode.CLAMP)
+                c.drawCircle(cx, cyy, rad, swatchPaint)
+                swatchPaint.shader = null
+                // urg'u rangi — kichik nuqta
+                swatchPaint.color = preset.accentBottom
+                c.drawCircle(cx + rad * 0.45f, cyy + rad * 0.45f, rad * 0.28f, swatchPaint)
+            }
+            swatchPaint.style = Paint.Style.STROKE
+            swatchPaint.strokeWidth = dp(1f)
+            swatchPaint.color = g.divider
+            c.drawCircle(cx, cyy, rad, swatchPaint)
+            if (id == cur) {
+                swatchPaint.strokeWidth = dp(2.4f)
+                swatchPaint.color = g.accent
+                c.drawCircle(cx, cyy, rad + dp(3.5f), swatchPaint)
+            }
+            swatchPaint.style = Paint.Style.FILL
         }
     }
 
@@ -323,6 +401,7 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
 
     // ================= bosish =================
     private var pressedItem: Item? = null
+    private var lastTouchY = 0f
 
     private fun itemAt(x: Float, y: Float): Item? {
         val yy = y + scroll.pos
@@ -360,6 +439,16 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
                 }
             }
             is Action -> it.run()
+            is Swatches -> {
+                val yy = lastTouchY + scroll.pos
+                val i = it.cells.indexOfFirst { cell -> cell.contains(x, yy) }
+                val id = it.ids.getOrNull(i)
+                if (id != null && id != host.prefs.themePreset) {
+                    host.prefs.themePreset = id
+                    host.onMenuChanged("theme")
+                    rebuild()
+                }
+            }
             is Header -> {}
         }
         invalidate()
@@ -380,6 +469,7 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
                 }
             }
             MotionEvent.ACTION_UP -> {
+                lastTouchY = e.y
                 val wasDrag = scroll.dragging
                 scroll.onTouch(e)
                 val p = pressedItem

@@ -663,3 +663,80 @@ class GlassMorphSearch(context: Context, private val dark: Boolean, hint: String
         return true
     }
 }
+
+/**
+ * Mavzu namunasi: kichik klaviatura (haqiqiy GlassTheme bilan chiziladi — klaviaturada qanday bo'lsa, shunday).
+ * preset = null — standart mavzu (darkDefault ga qarab oq yoki qora).
+ */
+class ThemePreview(
+    context: Context,
+    private val preset: ThemePreset?,
+    private val darkDefault: Boolean,
+    private val rgbOn: () -> Boolean,
+) : View(context) {
+    private val density = resources.displayMetrics.density
+    private var theme: GlassTheme? = null
+    private var themeKey = ""
+    private val clip = Path()
+    private val r = RectF()
+    private val enterPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private fun glass(): GlassTheme {
+        val rgb = rgbOn()
+        val key = "$rgb|$width"
+        val t = theme
+        if (t != null && key == themeKey) return t
+        val n = GlassTheme(preset?.dark ?: darkDefault, density * 0.55f, preset = preset, rgb = rgb, rgbSpan = width.toFloat())
+        theme = n
+        themeKey = key
+        return n
+    }
+
+    override fun onDraw(c: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val g = glass()
+        val rad = 12f * density
+        clip.reset()
+        clip.addRoundRect(0f, 0f, w, h, rad, rad, Path.Direction.CW)
+        c.save()
+        c.clipPath(clip)
+        g.drawBackground(c, width, height, false, 0f)
+        val padX = w * 0.04f
+        val padY = h * 0.08f
+        val rowH = (h - 2 * padY) / 4f
+        val gap = rowH * 0.2f
+        val unit = (w - 2 * padX) / 10f
+        val kr = rowH * 0.22f
+        // 1-2 qator: harflar
+        for (row in 0..1) {
+            val n = if (row == 0) 10 else 9
+            val x0 = padX + (10 - n) * unit / 2f
+            for (i in 0 until n) {
+                r.set(x0 + i * unit + gap / 2f, padY + row * rowH + gap / 2f, x0 + (i + 1) * unit - gap / 2f, padY + (row + 1) * rowH - gap / 2f)
+                g.drawGlass(c, r, kr, GlassTheme.Fill.CHAR, 0f, withShadow = false)
+            }
+        }
+        // 3-qator: shift, 7 harf, o'chirish
+        val y3 = padY + 2 * rowH
+        r.set(padX + gap / 2f, y3 + gap / 2f, padX + unit * 1.5f - gap / 2f, y3 + rowH - gap / 2f)
+        g.drawGlass(c, r, kr, GlassTheme.Fill.FUNC, 0f, withShadow = false)
+        for (i in 0 until 7) {
+            val l = padX + unit * 1.5f + i * unit
+            r.set(l + gap / 2f, y3 + gap / 2f, l + unit - gap / 2f, y3 + rowH - gap / 2f)
+            g.drawGlass(c, r, kr, GlassTheme.Fill.CHAR, 0f, withShadow = false)
+        }
+        r.set(padX + unit * 8.5f + gap / 2f, y3 + gap / 2f, w - padX - gap / 2f, y3 + rowH - gap / 2f)
+        g.drawGlass(c, r, kr, GlassTheme.Fill.FUNC, 0f, withShadow = false)
+        // 4-qator: bo'sh joy va Enter (urg'u rangi)
+        val y4 = padY + 3 * rowH
+        r.set(padX + gap / 2f, y4 + gap / 2f, padX + unit * 2f - gap / 2f, y4 + rowH - gap / 2f)
+        g.drawGlass(c, r, kr, GlassTheme.Fill.FUNC, 0f, withShadow = false)
+        r.set(padX + unit * 2f + gap / 2f, y4 + gap / 2f, padX + unit * 7.6f - gap / 2f, y4 + rowH - gap / 2f)
+        g.drawGlass(c, r, kr, GlassTheme.Fill.CHAR, 0f, withShadow = false)
+        r.set(padX + unit * 7.6f + gap / 2f, y4 + gap / 2f, w - padX - gap / 2f, y4 + rowH - gap / 2f)
+        g.drawGlass(c, r, kr, GlassTheme.Fill.ACCENT, 0f, withShadow = false)
+        c.restore()
+    }
+}

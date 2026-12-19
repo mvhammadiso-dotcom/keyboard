@@ -23,6 +23,7 @@ class MrosKeyboardService : InputMethodService() {
     private var clipboard: ClipboardManager? = null
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { onClipChanged() }
     private var learnResetSeen = 0L
+    private var learnReloadSeen = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -30,6 +31,7 @@ class MrosKeyboardService : InputMethodService() {
         suggest = SuggestionEngine(this)
         feedback = Feedback(this, prefs)
         learnResetSeen = prefs.sp.getLong("learn_reset", 0L)
+        learnReloadSeen = prefs.sp.getLong("learn_reload", 0L)
         suggest.onDictLoaded = { root?.refreshSuggestions() }
         suggest.prepare(prefs.currentLang)
         EmojiData.load(this)
@@ -131,6 +133,12 @@ class MrosKeyboardService : InputMethodService() {
             learnResetSeen = token
             suggest.clearLearned()
         }
+        // zaxiradan tiklandi — o'rganilgan so'zlar fayldan qayta o'qiladi
+        val reload = prefs.sp.getLong("learn_reload", 0L)
+        if (reload != learnReloadSeen) {
+            learnReloadSeen = reload
+            suggest.reloadUser()
+        }
     }
 
     /**
@@ -224,6 +232,8 @@ class MrosKeyboardService : InputMethodService() {
             null
         } ?: return
         if (text.isBlank() || text.length > 10_000) return
+        // inkognito: bufer tarixiga yozilmaydi
+        if (root?.incognitoActive == true) return
         val list = ArrayList<String>()
         list.add(text)
         for (c in prefs.clips) if (c != text && list.size < 25) list.add(c)

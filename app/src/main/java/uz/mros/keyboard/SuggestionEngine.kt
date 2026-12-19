@@ -155,6 +155,13 @@ class SuggestionEngine(private val context: Context) {
         }
     }
 
+    /** Fayllar tashqaridan almashtirildi (zaxiradan tiklash) — xotiradagi nusxani tashlaymiz */
+    fun reloadUser() {
+        user.clear()
+        dirty.clear()
+        learnedSinceSave = 0
+    }
+
     fun clearLearned() {
         user.clear()
         dirty.clear()

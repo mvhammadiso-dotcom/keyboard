@@ -215,7 +215,8 @@ class SettingsActivity : Activity() {
         // REJIMLAR: suzuvchi klaviatura va game
         val modes = section(col, "REJIMLAR",
             "Suzuvchi klaviatura: pastki tutqichdan surib koʻchiring, oʻng burchakdan choʻzib kattalashtiring, ⤓ — joyiga qaytaradi. " +
-                "Game rejimi oʻyinlarda oʻzi yoqiladi: takliflar va animatsiyalarsiz, ixcham va tez.")
+                "Game rejimi oʻyinlarda oʻzi yoqiladi: takliflar va animatsiyalarsiz, ixcham va tez. " +
+                "Bir qoʻlda: klaviatura bir chetga suriladi, boʻsh tomondagi ⇄ — boshqa tomonga, ↔ — toʻliq kenglik.")
         switchRow(modes, gi(R.drawable.gi_floating), "Suzuvchi klaviatura",
             "Ekranning istalgan joyiga koʻchiring", prefs.floating) {
             prefs.floating = it
@@ -257,6 +258,20 @@ class SettingsActivity : Activity() {
                 .setNegativeButton("Bekor", null)
                 .show()
         }
+
+        separator(modes)
+        segmentRow(modes, gi(R.drawable.gi_onehand), "Bir qoʻlda yozish",
+            listOf("Oʻchiq", "Chap qoʻl", "Oʻng qoʻl"), prefs.oneHand) { prefs.oneHand = it }
+        separator(modes)
+        sliderRow(modes, gi(R.drawable.gi_size), "Bir qoʻl: kenglik", 60, 95, prefs.oneHandWidth.coerceIn(60, 95), "%") {
+            prefs.oneHandWidth = it
+        }
+        separator(modes)
+        switchRow(modes, gi(R.drawable.gi_incognito), "Inkognito",
+            "Soʻz oʻrganmaydi, buferga va soʻnggi emojilarga yozmaydi", prefs.incognito) { prefs.incognito = it }
+        separator(modes)
+        switchRow(modes, gi(R.drawable.gi_shield), "Maxfiy oynada avto-inkognito",
+            "Brauzerning inkognito oynasida oʻzi yoqiladi", prefs.incognitoAuto) { prefs.incognitoAuto = it }
 
         // TILLAR
         val langs = section(col, "TILLAR", "Til almashtirish: boʻsh joy tugmasini bosib turing yoki yuqoridagi 🌐 belgisini bosing.")
@@ -339,6 +354,23 @@ class SettingsActivity : Activity() {
         switchRow(look, gi(R.drawable.gi_blur), "Orqa fonni xiralashtirish",
             "Tajriba: Android 12+ va telefon qoʻllasa", prefs.blur) { prefs.blur = it }
 
+        // MAVZULAR
+        val themesSec = section(col, "MAVZULAR",
+            "Tayyor mavzular: gradient fon, shisha tugmalar va oʻz rangi. “Standart” — yuqoridagi Avto / Yorugʻ / Qorongʻi sozlamasiga qarab. " +
+                "RGB — tugmalar atrofida kamalak nur (har qanday mavzu bilan).")
+        buildThemeGallery(themesSec)
+        separator(themesSec)
+        switchRow(themesSec, gi(R.drawable.gi_rgb), "RGB tugmalar", "Kamalak rangli yorqin qirralar", prefs.rgbKeys) {
+            prefs.rgbKeys = it
+            themePreviews.forEach { v -> v.invalidate() }
+        }
+
+        // CHIROYLI SHRIFT
+        val fancySec = section(col, "CHIROYLI SHRIFT",
+            "Tanlangan uslubda yoziladi — Instagram nik va bio, Telegram uchun. Faqat lotin harflari va raqamlar oʻzgaradi. " +
+                "Klaviaturada ☰ → “Chiroyli shrift” bosib ham almashtirsa boʻladi.")
+        buildFancyList(fancySec)
+
         // FON RASMI
         val bgSec = section(col, "FON RASMI",
             "Galereyadan istalgan rasmni klaviatura foniga qoʻying. “Parda” harflar yaxshi koʻrinishi uchun rasmni qoraytiradi (oq mavzuda — oqartiradi).")
@@ -392,7 +424,8 @@ class SettingsActivity : Activity() {
             0, 48, prefs.bottomOffset, " dp") { prefs.bottomOffset = it }
 
         // YOZISH
-        val typing = section(col, "YOZISH", "Nuqtani bosib turing — .com .uz .ru mail.ru @gmail.com kabi domenlar chiqadi.")
+        val typing = section(col, "YOZISH", "Nuqtani bosib turing — .com .uz .ru mail.ru @gmail.com kabi domenlar chiqadi. " +
+            "Yuqoridagi ⌶ tugmasi — matn tahrirlash paneli: belgilash, nusxa, kesish, qoʻyish, bekor qilish.")
         switchRow(typing, gi(R.drawable.gi_autocap), "Avtomatik bosh harf", null, prefs.autoCap) { prefs.autoCap = it }
         separator(typing)
         switchRow(typing, gi(R.drawable.gi_space), "Ikki boʻshliq = nuqta", null, prefs.doubleSpacePeriod) { prefs.doubleSpacePeriod = it }
@@ -405,6 +438,9 @@ class SettingsActivity : Activity() {
         segmentRow(typing, gi(R.drawable.gi_quote), "Tutuq belgisi", listOf("oʻ gʻ", "o' g'"), prefs.apostropheStyle) {
             prefs.apostropheStyle = it
         }
+        separator(typing)
+        switchRow(typing, gi(R.drawable.gi_calc), "Kalkulyator",
+            "4+7= yozing — javob oʻzi yoziladi: 4+7=11", prefs.calculator) { prefs.calculator = it }
 
         // BUFER
         val clip = section(col, "BUFER", "Yozuvni bosib turing — qadash, tahrirlash yoki oʻchirish. Uzun matnda istalgan joyni bosib tahrirlang.")
@@ -455,6 +491,34 @@ class SettingsActivity : Activity() {
         actionRow(data, gi(R.drawable.gi_history), "Soʻnggi emojilarni tozalash", red) {
             prefs.recentEmoji = emptyList()
             toast("Tozalandi")
+        }
+        separator(data)
+        actionRow(data, gi(R.drawable.gi_kaomoji), "Soʻnggi kaomojilarni tozalash", red) {
+            prefs.recentKaomoji = emptyList()
+            toast("Tozalandi")
+        }
+
+        // ZAXIRA NUSXA
+        val bak = section(col, "ZAXIRA NUSXA",
+            "Sozlamalar, oʻrganilgan soʻzlar, bufer va fon rasmi bitta faylga saqlanadi. Yangi telefonda “Zaxiradan tiklash” ni bosing. " +
+                "Faylni Telegram “Saqlangan xabarlar” yoki Google Drive’ga yuborib qoʻying.")
+        row(bak, gi(R.drawable.gi_backup), "Zaxira yaratish", "JSON fayl sifatida saqlash", chevron()).setOnClickListener {
+            val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/json").putExtra(Intent.EXTRA_TITLE, Backup.suggestedName())
+            try {
+                startActivityForResult(i, REQ_BACKUP)
+            } catch (_: Exception) {
+                toast("Fayl saqlash oynasini ochib boʻlmadi")
+            }
+        }
+        separator(bak)
+        row(bak, gi(R.drawable.gi_restore), "Zaxiradan tiklash", "Avval saqlangan faylni tanlang", chevron()).setOnClickListener {
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            try {
+                startActivityForResult(i, REQ_RESTORE)
+            } catch (_: Exception) {
+                toast("Fayl tanlash oynasini ochib boʻlmadi")
+            }
         }
 
         // INFO
@@ -997,6 +1061,141 @@ class SettingsActivity : Activity() {
         }
     }
 
+    // ======================= mavzular va chiroyli shrift =======================
+
+    private val themePreviews = ArrayList<ThemePreview>()
+
+    /** Mavzular galereyasi: 3 ustunli namunalar, tanlangani ko'k ramkada */
+    private fun buildThemeGallery(card: LinearLayout) {
+        themePreviews.clear()
+        val ids = listOf("") + Themes.all.map { it.id }
+        val frames = ArrayList<Pair<String, View>>()
+        val grid = LinearLayout(this)
+        grid.orientation = LinearLayout.VERTICAL
+        grid.setPadding(dp(10f), dp(10f), dp(10f), dp(6f))
+        fun paintSel() {
+            for ((id, v) in frames) {
+                v.background = GradientDrawable().apply {
+                    cornerRadius = dp(15f).toFloat()
+                    if (id == prefs.themePreset) setStroke(dp(2.5f), accent) else setStroke(maxOf(1, dp(0.6f)), sepColor)
+                }
+            }
+        }
+        var rowL: LinearLayout? = null
+        ids.forEachIndexed { i, id ->
+            if (i % 3 == 0) {
+                rowL = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                grid.addView(rowL)
+            }
+            val preset = Themes.byId(id)
+            val tileBox = LinearLayout(this)
+            tileBox.orientation = LinearLayout.VERTICAL
+            tileBox.gravity = Gravity.CENTER_HORIZONTAL
+            tileBox.setPadding(dp(4f), dp(4f), dp(4f), dp(6f))
+            val frame = FrameLayout(this)
+            frame.setPadding(dp(3f), dp(3f), dp(3f), dp(3f))
+            val pv = ThemePreview(this, preset, dark) { prefs.rgbKeys }
+            themePreviews.add(pv)
+            frame.addView(pv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(66f)))
+            tileBox.addView(frame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            tileBox.addView(TextView(this).apply {
+                text = preset?.name ?: "Standart"
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setTextColor(textColor)
+                setPadding(0, dp(4f), 0, 0)
+            })
+            tileBox.setOnClickListener {
+                prefs.themePreset = id
+                paintSel()
+                it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            }
+            frames.add(id to frame)
+            rowL?.addView(tileBox, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        // oxirgi qator to'lmasa — bo'sh joy
+        val rest = (3 - ids.size % 3) % 3
+        repeat(rest) { rowL?.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)) }
+        paintSel()
+        card.addView(grid)
+        searchIndex[grid] = "mavzu mavzular rang gradient tema " + Themes.all.joinToString(" ") { it.name }
+    }
+
+    /** Chiroyli shrift uslublari: har biri namunasi bilan, tanlangani ✓ */
+    private fun buildFancyList(card: LinearLayout) {
+        val checks = ArrayList<TextView>()
+        FancyText.styles.forEachIndexed { i, st ->
+            if (i > 0) separator(card)
+            val check = TextView(this).apply {
+                text = "✓"
+                textSize = 19f
+                setTextColor(accent)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                visibility = if (prefs.fancyStyle == i) View.VISIBLE else View.INVISIBLE
+            }
+            checks.add(check)
+            val sample = FancyText.apply(i, if (i == 0) "Oddiy yozuv" else "MROS Keyboard 2026")
+            val icon = if (i == 0) gi(R.drawable.gi_fancy) else tile(cIndigo) { c, x, y, sz, p ->
+                p.textSize = sz * 0.56f
+                p.style = Paint.Style.FILL
+                val a = FancyText.apply(i, "Aa")
+                c.drawText(a, x, y - (p.descent() + p.ascent()) / 2f, p)
+            }
+            val r = row(card, icon, sample, st.name, check)
+            searchIndex[r] = "shrift chiroyli uslub font " + st.name
+            r.setOnClickListener {
+                prefs.fancyStyle = i
+                checks.forEachIndexed { j, cv -> cv.visibility = if (j == i) View.VISIBLE else View.INVISIBLE }
+                toast(if (i == 0) "Oddiy yozuv" else "Tanlandi: ${st.name}")
+            }
+        }
+    }
+
+    // ======================= zaxira nusxa =======================
+
+    private fun makeBackup(uri: Uri) {
+        toast("Saqlanmoqda…")
+        Thread {
+            val err = Backup.export(this, uri)
+            runOnUiThread { toast(err ?: "Zaxira saqlandi ✓") }
+        }.start()
+    }
+
+    private fun askRestore(uri: Uri) {
+        Thread {
+            val (root, err) = Backup.read(this, uri)
+            runOnUiThread {
+                if (root == null) {
+                    toast(err ?: "Fayl notoʻgʻri")
+                    return@runOnUiThread
+                }
+                val info = Backup.info(root)
+                val date = if (info.created > 0)
+                    java.text.SimpleDateFormat("d MMM yyyy, HH:mm", java.util.Locale("uz")).format(java.util.Date(info.created)) else "—"
+                val msg = "Sana: $date\nVersiya: ${info.version.ifBlank { "—" }}\nOʻrganilgan soʻzlar: ${info.words}" +
+                    (if (info.hasBackground) "\nFon rasmi: bor" else "") +
+                    "\n\nHozirgi sozlamalar zaxiradagilar bilan almashtiriladi."
+                dialog().setTitle("Zaxiradan tiklash?")
+                    .setMessage(msg)
+                    .setPositiveButton("Tiklash") { _, _ ->
+                        Thread {
+                            val e2 = Backup.restore(this, root)
+                            runOnUiThread {
+                                if (e2 != null) {
+                                    toast(e2)
+                                } else {
+                                    toast("Tiklandi ✓")
+                                    window.decorView.postDelayed({ if (!isFinishing) recreate() }, 300L)
+                                }
+                            }
+                        }.start()
+                    }
+                    .setNegativeButton("Bekor", null)
+                    .show()
+            }
+        }.start()
+    }
+
     // ======================= shaxsiy shrift =======================
 
     private fun fontStatusText(): String {
@@ -1052,6 +1251,12 @@ class SettingsActivity : Activity() {
         if (requestCode == REQ_BG) {
             val u = data?.data
             if (resultCode == RESULT_OK && u != null) importBackground(u)
+            return
+        }
+        if (requestCode == REQ_BACKUP || requestCode == REQ_RESTORE) {
+            val u = data?.data
+            if (resultCode != RESULT_OK || u == null) return
+            if (requestCode == REQ_BACKUP) makeBackup(u) else askRestore(u)
             return
         }
         if (requestCode != REQ_FONT || resultCode != RESULT_OK) return
@@ -1234,6 +1439,22 @@ class SettingsActivity : Activity() {
             p.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             c.drawText(".com", x, y - (p.descent() + p.ascent()) / 2f, p)
         }, "Domenlar", "Nuqtani bosib turing: .com .uz .ru mail.ru @gmail.com")
+        guideTip(box, cBlue, { c, x, y, s, p -> Icons.textCursor(c, x, y, s, p) }, "Matn tahrirlash",
+            "Yuqoridagi ⌶ tugmasi: strelkalar, belgilash, hammasi, nusxa, kesish, qoʻyish, bekor qilish.")
+        guideTip(box, cOrange, { c, x, y, s, p -> Icons.oneHand(c, x, y, s, p) }, "Bir qoʻlda yozish",
+            "☰ menyu → yuqoridagi ✋ tugmasi. Boʻsh tomonda: ⇄ — boshqa qoʻl, ↔ — toʻliq kenglik.")
+        guideTip(box, cGray, { c, x, y, s, p -> Icons.incognito(c, x, y, s, p) }, "Inkognito",
+            "☰ menyu → inkognito. Brauzerning maxfiy oynasida oʻzi yoqiladi.")
+        guideTip(box, cOrange, { c, x, y, s, p -> Icons.calculator(c, x, y, s, p) }, "Kalkulyator",
+            "Gap ichida ham: 15+20+40-30= yozing — javob oʻzi qoʻshiladi (=45). Kerak boʻlmasa ⌫ bosing.")
+        guideTip(box, cYellow, { c, x, y, s, p ->
+            p.textSize = s * 0.4f; p.style = Paint.Style.FILL
+            c.drawText("(ツ)", x, y - (p.descent() + p.ascent()) / 2f, p)
+        }, "Kaomoji", "😊 emoji paneli → tepadagi (ツ) tugmasi.")
+        guideTip(box, cPink, { c, x, y, s, p ->
+            p.textSize = s * 0.5f; p.style = Paint.Style.FILL
+            c.drawText(FancyText.apply(4, "Aa"), x, y - (p.descent() + p.ascent()) / 2f, p)
+        }, "Chiroyli shrift va mavzular", "Sozlamalar → Mavzular / Chiroyli shrift. RGB tugmalar ham shu yerda.")
         guideTip(box, cGreen, { c, x, y, s, p -> Icons.sync(c, x, y, s, p) }, "Yangilanishlar",
             "Yangi versiya chiqsa bildirishnoma keladi — bir bosishda oʻrnatiladi.")
         val sv = ScrollView(this)
@@ -1282,13 +1503,17 @@ class SettingsActivity : Activity() {
         private const val REQ_NOTIF = 72
         private const val REQ_BG = 73
         private const val REQ_MIC = 74
+        private const val REQ_BACKUP = 75
+        private const val REQ_RESTORE = 76
         /** Klaviaturadan: mikrofon ruxsatini so'rash */
         const val OPEN_MIC = "mic"
-        private const val WHATS_NEW = "• Ovozli yozish: oʻzbekcha nutq oʻzbekcha yoziladi, tilni yozish paytida almashtiring\n" +
-            "• Nuqtani bosib turing — .com .uz .ru mail.ru @gmail.com\n" +
-            "• Suzuvchi klaviatura: istalgan joyga surish, kattalashtirish/kichiklashtirish\n" +
-            "• Game rejimi: oʻyinlarda avtomatik, tez va ixcham\n" +
-            "• Bufer: uzun matnning istalgan joyini tahrirlash\n" +
-            "• Yangi dizayn: 3D shisha ikonkalar, yorugʻ/qorongʻi, qidiruv"
+        private const val WHATS_NEW = "• Matn tahrirlash paneli: belgilash, nusxa, kesish, qoʻyish, bekor qilish\n" +
+            "• Bir qoʻlda yozish: klaviatura chapga yoki oʻngga suriladi\n" +
+            "• Inkognito: soʻz oʻrganmaydi, buferga saqlamaydi (maxfiy oynada — avtomatik)\n" +
+            "• Chiroyli shriftlar: 𝐐𝐚𝐥𝐢𝐧, 𝓗𝓪𝓽𝓽𝓸𝓽, 𝕀𝕜𝕜𝕚 𝕔𝕙𝕚𝕫𝕚𝕢𝕝𝕚, Ⓓⓞⓘⓡⓐ va boshqalar\n" +
+            "• Kaomoji paneli: (◕‿◕) ʕ•ᴥ•ʔ ¯\\_(ツ)_/¯\n" +
+            "• 13 ta tayyor mavzu (gradient) va RGB tugmalar\n" +
+            "• Kalkulyator: 4+7= yozing — javob oʻzi yoziladi (4+7=11)\n" +
+            "• Zaxira nusxa: sozlamalar va soʻzlarni yangi telefonga koʻchirish"
     }
 }

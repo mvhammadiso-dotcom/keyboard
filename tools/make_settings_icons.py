@@ -42,6 +42,10 @@ ICONS = [
     ("translate", 0xe8e2, "blue"), ("language", 0xea07, "blue"), ("sparkle", 0xe65f, "indigo"),
     ("search", 0xef7a, "gray"), ("shield", 0xe9e0, "green"), ("info", 0xe88e, "blue"),
     ("tune", 0xe429, "gray"), ("move", 0xe89f, "mint"), ("touch", 0xe913, "orange"),
+    ("onehand", 0xe764, "orange"), ("incognito", 0xf5e4, "gray"),
+    ("rgb", 0xe997, "purple"), ("fancy", 0xf4f1, "indigo"),
+    ("calc", 0xea5f, "orange"), ("kaomoji", 0xe815, "amber"), ("backup", 0xe864, "teal"),
+    ("restore", 0xe8ba, "green"),
 ]
 TILES = ["blue", "teal", "red", "indigo", "orange", "gray", "green", "purple", "pink"]
 
