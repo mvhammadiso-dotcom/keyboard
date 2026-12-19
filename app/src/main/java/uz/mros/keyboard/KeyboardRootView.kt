@@ -145,7 +145,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private var appliedThemeKey: String? = null
 
     // suyuq orqa fon: bosilgan joyda tarqaladigan yorug'lik + sekin suzuvchi dog'lar
-    private class Glow(val x: Float, val y: Float, val start: Long, val color: Int)
+    private class Glow(val x: Float, val y: Float, val start: Long, val color: Int, val rgb: Int = 0)
 
     private val glows = ArrayList<Glow>()
     private var glowColor = 0
@@ -589,7 +589,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                     continue
                 }
                 val rr = dp(44f) + dp(110f) * (1f - (1f - t) * (1f - t))
-                glass.drawGlow(canvas, gl.x, gl.y, rr, gl.color, (1f - t) * (1f - t) * (1f - t * 0.3f))
+                drawGlowOf(canvas, gl, rr, (1f - t) * (1f - t) * (1f - t * 0.3f))
             }
             if (glows.isNotEmpty()) animate = true
         }
@@ -798,7 +798,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                     continue
                 }
                 val r = dp(44f) + dp(110f) * (1f - (1f - t) * (1f - t))
-                glass.drawGlow(canvas, gl.x, gl.y, r, gl.color, (1f - t) * (1f - t) * (1f - t * 0.3f))
+                drawGlowOf(canvas, gl, r, (1f - t) * (1f - t) * (1f - t * 0.3f))
             }
             if (glows.isNotEmpty()) animate = true
         }
@@ -815,7 +815,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             for (gl in glows) {
                 val t = ((now - gl.start) / 750f).coerceIn(0f, 1f)
                 val r = dp(30f) + dp(70f) * (1f - (1f - t) * (1f - t))
-                glass.drawGlow(canvas, gl.x, gl.y, r, gl.color, (1f - t) * (1f - t) * 0.42f)
+                drawGlowOf(canvas, gl, r, (1f - t) * (1f - t) * 0.42f)
             }
             if (floatingOn) canvas.restore()
         }
@@ -957,10 +957,17 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     // game rejimida animatsiyalar yo'q — har bir kadr o'yinga qoladi
     override val liquidEffects: Boolean get() = prefs.liquidEffects && !gameActive
 
+    private fun drawGlowOf(canvas: Canvas, gl: Glow, radius: Float, alpha: Float) {
+        if (gl.rgb != 0) glass.drawGlowColor(canvas, gl.x, gl.y, radius, gl.rgb, alpha)
+        else glass.drawGlow(canvas, gl.x, gl.y, radius, gl.color, alpha)
+    }
+
     override fun onTouchGlow(x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
         lastTouchTime = now
-        glows.add(Glow(x + content.left + keyboard.left, y + content.top + keyboard.top, now, glowColor))
+        // RGB: orqadagi nur bosilgan tugmaning o'z rangida
+        val rgbColor = if (glass.rgb) glass.rgbColorAt(x) else 0
+        glows.add(Glow(x + content.left + keyboard.left, y + content.top + keyboard.top, now, glowColor, rgbColor))
         glowColor = (glowColor + 1) % 3
         if (glows.size > 8) glows.removeAt(0)
         invalidate()

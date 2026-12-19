@@ -21,7 +21,7 @@ Android uchun Gboard'ga o'xshash klaviatura — **Liquid Glass** (shisha) dizayn
 - **☰ menyu** (klaviaturaning o'zida): mavzu Tizim/Oq/Qora, tugma ovozi, tebranish, balandlik, tillar; emoji tugmasini bosib turish ham ochadi
 - **Google Noto 3D emoji** (build paytida yuklanadi); uslub: 3D Noto / Tizim / Shaxsiy
 - Mavzular: **AMOLED qora** va **oq premium** (yoki tizimga qarab avto), balandlikni o'zgartirish, tebranish va ovoz sozlamalari
-- **13 ta tayyor mavzu** (gradient fon, shisha tugmalar) va **RGB tugmalar** (kamalak qirralar)
+- **13 ta tayyor mavzu** (gradient fon, shisha tugmalar) va **RGB tugmalar** (kamalak qirralar; bosilgan tugma oʻz rangida yonadi, bosib turilsa rang almashadi)
 - **Kalkulyator**: `4+7=` yozilsa javob o'zi yoziladi (`4+7=11`); noto'g'ri ifoda oddiy matn bo'lib qoladi, ⌫ — javobni olib tashlaydi
 - **Matn tahrirlash paneli**: strelkalar, belgilash, hammasi, nusxa, kesish, qo'yish, undo/redo
 - **Bir qo'lda yozish** (chap / o'ng), **inkognito** (maxfiy oynada avtomatik)

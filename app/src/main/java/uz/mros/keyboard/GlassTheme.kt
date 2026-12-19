@@ -92,7 +92,8 @@ class GlassTheme(
         ?: if (dark) 0xFF2C2C31.toInt() else 0xFFF6F7F9.toInt()
 
     // --- RGB qirralar ---
-    private val rgbShader: Shader? = if (rgb) LinearGradient(0f, 0f, rgbSpan.coerceAtLeast(1f), 0f, Themes.RAINBOW, null, Shader.TileMode.MIRROR) else null
+    private val rgbSpanPx = rgbSpan.coerceAtLeast(1f)
+    private val rgbShader: Shader? = if (rgb) LinearGradient(0f, 0f, rgbSpanPx, 0f, Themes.RAINBOW, null, Shader.TileMode.MIRROR) else null
     private val rgbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = density * 1.5f
@@ -335,6 +336,77 @@ class GlassTheme(
         c.clipPath(clip)
         drawRadial(c, ringShader, x, y, radius, alpha)
         c.restore()
+    }
+
+    // --- RGB: bosilgan tugma o'z rangida yonadi (geymer klaviaturalari kabi) ---
+
+    /** Tugma qirrasining rangi (kamalak gradientidagi shu x nuqta) */
+    fun rgbColorAt(x: Float): Int {
+        var t = (x / rgbSpanPx) % 2f
+        if (t < 0f) t += 2f
+        if (t > 1f) t = 2f - t   // MIRROR — gradient bilan bir xil
+        val n = Themes.RAINBOW.size - 1
+        val f = t * n
+        val i = f.toInt().coerceIn(0, n - 1)
+        return Themes.blend(Themes.RAINBOW[i], Themes.RAINBOW[i + 1], f - i)
+    }
+
+    private val hsv = FloatArray(3)
+
+    /** Rang tusini (hue) aylantirish — bosib turilganda ranglar almashadi */
+    fun hueShift(color: Int, degrees: Float): Int {
+        android.graphics.Color.colorToHSV(color, hsv)
+        hsv[0] = ((hsv[0] + degrees) % 360f + 360f) % 360f
+        hsv[1] = maxOf(hsv[1], 0.75f)
+        hsv[2] = maxOf(hsv[2], 0.95f)
+        return android.graphics.Color.HSVToColor(hsv)
+    }
+
+    private val whiteGlow = RadialGradient(0f, 0f, U, 0xFFFFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP)
+    private var glowFilterColor = 0
+    private var glowFilter: android.graphics.ColorFilter? = null
+
+    /** Istalgan rangdagi yorug'lik (RGB rejimida — bosilgan tugmaning rangi) */
+    fun drawGlowColor(c: Canvas, x: Float, y: Float, radius: Float, color: Int, alpha: Float) {
+        if (alpha <= 0f || radius <= 1f) return
+        val opaque = color or (0xFF shl 24)
+        if (glowFilter == null || glowFilterColor != opaque) {
+            glowFilterColor = opaque
+            glowFilter = android.graphics.PorterDuffColorFilter(opaque, android.graphics.PorterDuff.Mode.SRC_IN)
+        }
+        glowPaint.colorFilter = glowFilter
+        drawRadial(c, whiteGlow, x, y, radius, alpha * (if (dark) 0.6f else 0.45f))
+        glowPaint.colorFilter = null
+    }
+
+    private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val lightFill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val lightRect = RectF()
+
+    /**
+     * Tugma chirog'i: atrofida yumshoq nur, ichida rangli tus va yorqin qirra.
+     * intensity 0..1 (qo'yib yuborilgach so'nadi), flash — bosilgan zahoti qisqa chaqnash.
+     */
+    fun drawKeyLight(c: Canvas, r: RectF, radius: Float, color: Int, intensity: Float, flash: Float = 0f) {
+        val k = intensity.coerceIn(0f, 1f)
+        if (k <= 0f) return
+        val rgbOnly = color and 0x00FFFFFF
+        fun a(v: Float) = (v.coerceIn(0f, 255f)).toInt() shl 24
+        // tashqi nur: keng va xira → tor va yorqinroq
+        for (i in 3 downTo 1) {
+            lightPaint.strokeWidth = density * (2f + i * 2.6f)
+            lightPaint.color = rgbOnly or a((0x50 / i) * k * (1f + flash * 0.8f))
+            c.drawRoundRect(r, radius, radius, lightPaint)
+        }
+        // ichki tus
+        lightFill.color = rgbOnly or a((if (dark) 0x5C else 0x47) * k * (1f + flash * 0.6f))
+        c.drawRoundRect(r, radius, radius, lightFill)
+        // yorqin qirra
+        lightPaint.strokeWidth = density * 2f
+        lightPaint.color = rgbOnly or a(255f * k)
+        val inset = density
+        lightRect.set(r.left + inset, r.top + inset, r.right - inset, r.bottom - inset)
+        c.drawRoundRect(lightRect, radius, radius, lightPaint)
     }
 
     companion object {

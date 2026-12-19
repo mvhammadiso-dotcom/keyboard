@@ -129,14 +129,19 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
 
     private class Ripple(val key: Key, val x: Float, val y: Float, val start: Long)
 
+    /** RGB chirog'i: bosilgan vaqt va qo'yib yuborilgan vaqt (0 — hali bosib turilibdi) */
+    private class Lit(val start: Long, var released: Long = 0L)
+
     private val springs = HashMap<Key, Spring>()
     private val ripples = ArrayList<Ripple>()
+    private val lit = HashMap<Key, Lit>()
     private val pressedKeys = HashSet<Key>()
     private var lastFrame = 0L
     private val clipPath = Path()
 
     private fun pressVisual(k: Key, x: Float, y: Float) {
         pressedKeys.add(k)
+        if (host.glass.rgb && k.type != KeyType.SPACER) lit[k] = Lit(SystemClock.uptimeMillis())
         if (host.liquidEffects) {
             val s = springs.getOrPut(k) { Spring() }
             val previewed = showPreviews && k.type == KeyType.CHAR && layout?.kind?.isPad != true
@@ -153,6 +158,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
     private fun releaseVisual(k: Key?) {
         if (k == null) return
         pressedKeys.remove(k)
+        lit[k]?.let { if (it.released == 0L) it.released = SystemClock.uptimeMillis() }
         springs[k]?.let {
             it.target = 1f
             it.v -= 1.5f
@@ -230,12 +236,21 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         }
         ripples.removeAll { now - it.start > RIPPLE_MS }
         if (ripples.isNotEmpty()) animating = true
+        if (lit.isNotEmpty()) {
+            val li = lit.entries.iterator()
+            while (li.hasNext()) {
+                val rel = li.next().value.released
+                if (rel != 0L && now - rel > LIGHT_FADE_MS) li.remove()
+            }
+            if (lit.isNotEmpty()) animating = true
+        }
 
         // 1) o'zgarmaydigan tugma fonlari — tayyor rasmdan (harakatdagi tugmalar joyi kesib qo'yiladi)
         ensureKeyCache(L, g)
         animatedKeys.clear()
         animatedKeys.addAll(pressedKeys)
         animatedKeys.addAll(springs.keys)
+        animatedKeys.addAll(lit.keys)
         for (r in ripples) animatedKeys.add(r.key)
         val pk = previewKey
         if (pk != null && popup == null) animatedKeys.add(pk)
@@ -272,6 +287,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
                 clipPath.addRoundRect(k.rect, keyRadius, keyRadius, Path.Direction.CW)
                 drawWaterDrop(c, g, clipPath, r.x, r.y, k.rect.height(), t)
             }
+            lit[k]?.let { drawLight(c, g, k, it, now) }
             // balon ochiq bo'lsa, tugma ostidagi harfni chizmaymiz (iOS kabi)
             if (!(k === previewKey && popup == null)) drawLabel(c, k, g)
             if (scaled) c.restore()
@@ -281,6 +297,24 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         } else {
             lastFrame = 0L
         }
+    }
+
+    /**
+     * RGB: tugma o'z qirrasi rangida yonadi; bosib turilsa — ranglar kamalak bo'ylab aylanadi,
+     * qo'yib yuborilgach sekin so'nadi.
+     */
+    private fun drawLight(c: Canvas, g: GlassTheme, k: Key, l: Lit, now: Long) {
+        val end = if (l.released != 0L) l.released else now
+        val held = (end - l.start).toFloat()
+        val deg = if (held > LIGHT_HOLD_MS) (held - LIGHT_HOLD_MS) * 0.3f else 0f
+        val color = g.hueShift(g.rgbColorAt(k.rect.centerX()), deg)
+        var intensity = 1f
+        if (l.released != 0L) {
+            val t = ((now - l.released) / LIGHT_FADE_MS.toFloat()).coerceIn(0f, 1f)
+            intensity = (1f - t) * (1f - t)
+        }
+        val flash = (1f - (now - l.start) / 180f).coerceIn(0f, 1f)
+        g.drawKeyLight(c, k.rect, keyRadius, color, intensity, flash)
     }
 
     // ================= tugma fonlari keshi =================
@@ -868,6 +902,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         }
         ptrs.clear()
         pressedKeys.clear()
+        lit.clear()
         if (popup != null) closePopup()
         hidePreview()
     }
@@ -881,6 +916,10 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
 
     companion object {
         private const val RIPPLE_MS = 620L
+        /** RGB: shuncha vaqt bosib turilgach ranglar aylana boshlaydi */
+        private const val LIGHT_HOLD_MS = 180L
+        /** RGB: qo'yib yuborilgach chiroq so'nish vaqti */
+        private const val LIGHT_FADE_MS = 420L
         private const val LONG_PRESS_MS = 420L
         const val ROW_BREAK = "\n"
     }

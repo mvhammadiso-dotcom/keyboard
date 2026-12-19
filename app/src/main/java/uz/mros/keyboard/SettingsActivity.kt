@@ -357,10 +357,10 @@ class SettingsActivity : Activity() {
         // MAVZULAR
         val themesSec = section(col, "MAVZULAR",
             "Tayyor mavzular: gradient fon, shisha tugmalar va oʻz rangi. “Standart” — yuqoridagi Avto / Yorugʻ / Qorongʻi sozlamasiga qarab. " +
-                "RGB — tugmalar atrofida kamalak nur (har qanday mavzu bilan).")
+                "RGB — tugmalar atrofida kamalak nur (har qanday mavzu bilan): bosilgan tugma oʻz rangida yonadi, bosib turilsa geymer klaviaturasi kabi rang almashadi.")
         buildThemeGallery(themesSec)
         separator(themesSec)
-        switchRow(themesSec, gi(R.drawable.gi_rgb), "RGB tugmalar", "Kamalak rangli yorqin qirralar", prefs.rgbKeys) {
+        switchRow(themesSec, gi(R.drawable.gi_rgb), "RGB tugmalar", "Kamalak qirralar; bosilganda tugma oʻz rangida yonadi, bosib turilsa rang almashadi", prefs.rgbKeys) {
             prefs.rgbKeys = it
             themePreviews.forEach { v -> v.invalidate() }
         }
@@ -1512,7 +1512,7 @@ class SettingsActivity : Activity() {
             "• Inkognito: soʻz oʻrganmaydi, buferga saqlamaydi (maxfiy oynada — avtomatik)\n" +
             "• Chiroyli shriftlar: 𝐐𝐚𝐥𝐢𝐧, 𝓗𝓪𝓽𝓽𝓸𝓽, 𝕀𝕜𝕜𝕚 𝕔𝕙𝕚𝕫𝕚𝕢𝕝𝕚, Ⓓⓞⓘⓡⓐ va boshqalar\n" +
             "• Kaomoji paneli: (◕‿◕) ʕ•ᴥ•ʔ ¯\\_(ツ)_/¯\n" +
-            "• 13 ta tayyor mavzu (gradient) va RGB tugmalar\n" +
+            "• 13 ta tayyor mavzu (gradient) va RGB tugmalar — bosilganda oʻz rangida yonadi\n" +
             "• Kalkulyator: 4+7= yozing — javob oʻzi yoziladi (4+7=11)\n" +
             "• Zaxira nusxa: sozlamalar va soʻzlarni yangi telefonga koʻchirish"
     }
