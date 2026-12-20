@@ -190,7 +190,9 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         hasSelection = info.initialSelStart != info.initialSelEnd
         cursorPos = if (!hasSelection) info.initialSelEnd else -1
         editorInfo = info
+        numSkip = null
         calcUndo = null
+        numUndo = null
         lang = prefs.currentLang
         ime.suggest.prepare(lang)
         ime.checkResets()
@@ -674,6 +676,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         if (external) {
             autoSpaced = false
             calcUndo = null
+        numUndo = null
             updateAutoShift()
             updateSuggestions()
         }
@@ -999,6 +1002,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         // chiroyli shrift faqat maydonga yozilganda (bufer tahriri, qidiruv, tarjimonda emas)
         val text = if (panel == Panel.KEYS && fancyActive && raw.any { it.isLetterOrDigit() }) FancyText.apply(prefs.fancyStyle, raw) else raw
         calcUndo = null
+        numUndo = null
         if (panel == Panel.CLIP_EDIT) {
             clipEditView.insert(text)
             if (shiftState == 1) {
@@ -1042,8 +1046,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         }
         val separator = single && !text[0].isLetterOrDigit() && !isApostrophe(text[0])
         if (separator) learnPreviousWord(ic)
+        val nf = if (single && text[0] in ",;!?)") autoFormatNumber(ic) else null
         ic.commitText(text, 1)
         cCommit(text)
+        if (nf != null) numUndo = Pair(nf.formatted + text, nf.raw)
         autoSpaced = false
         if (text == "=") autoCalculate(ic)
         if (separator) {
@@ -1114,6 +1120,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         markEdit()
         autoSpaced = false
         calcUndo = null
+        numUndo = null
         ime.sendDownUpKeyEvents(if (dir < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT)
         cReset()
         updateSuggestions()
@@ -1142,6 +1149,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         markEdit()
         autoSpaced = false
         calcUndo = null
+        numUndo = null
         ime.sendDownUpKeyEvents(if (dir < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN)
         cReset()
         updateSuggestions()
@@ -1265,6 +1273,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val ic = ic() ?: return
         markEdit()
         calcUndo = null
+        numUndo = null
         val now = SystemClock.uptimeMillis()
         learnPreviousWord(ic)
         if (prefs.doubleSpacePeriod && variant == FieldVariant.NORMAL && now - lastSpaceTime < 1000L) {
@@ -1282,8 +1291,12 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 return
             }
         }
+        ic.beginBatchEdit()
+        val nf = autoFormatNumber(ic)
         ic.commitText(" ", 1)
+        ic.endBatchEdit()
         cCommit(" ")
+        if (nf != null) numUndo = Pair(nf.formatted + " ", nf.raw)
         lastSpaceTime = now
         autoSpaced = false
         afterSeparator()
@@ -1302,8 +1315,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val ic = ic() ?: return
         markEdit()
         calcUndo = null
+        numUndo = null
         learnPreviousWord(ic)
         autoSpaced = false
+        autoFormatNumber(ic)
         val ei = editorInfo
         val action = (ei?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
         val noEnterAction = ei == null || (ei.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
@@ -1322,6 +1337,22 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         markEdit()
         autoSpaced = false
         lastSpaceTime = 0L
+        // raqam hozirgina formatlangan — ⌫ asl ko'rinishiga qaytaradi
+        val nu = numUndo
+        numUndo = null
+        if (nu != null && !hasSelection && textBefore(ic).endsWith(nu.first)) {
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(nu.first.length, 0)
+            ic.commitText(nu.second, 1)
+            ic.endBatchEdit()
+            cDelete(nu.first.length)
+            cCommit(nu.second)
+            numSkip = nu.second
+            calcUndo = null
+            updateAutoShift()
+            updateSuggestions()
+            return
+        }
         // kalkulyator javobi hozirgina yozilgan — bitta ⌫ uni butunlay olib tashlaydi ("4+7=" qoladi)
         val undo = calcUndo
         calcUndo = null
@@ -1399,7 +1430,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         }
         val word = currentWord(textBefore(ic))
         if (word.isEmpty()) {
-            toolbar.setSuggestions(null, emptyList())
+            // karta / telefon raqami yozilmoqda — taklif qatorida chiroyli ko'rinishi
+            val nf = if (numberFormatAllowed()) NumFormat.trailing(textBefore(ic)) else null
+            if (nf != null) toolbar.setSuggestions(nf.raw, listOf(nf.formatted))
+            else toolbar.setSuggestions(null, emptyList())
             return
         }
         val list = ime.suggest.suggest(lang, word, prefs.apostropheStyle == 0)
@@ -1549,6 +1583,32 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     /** Oxirgi avtomatik yozilgan javob — darhol ⌫ bosilsa, butunlay o'chiriladi */
     private var calcUndo: String? = null
 
+    /** Raqam hozirgina formatlandi: (yozilgan matn, asl raqam) — ⌫ asliga qaytaradi */
+    private var numUndo: Pair<String, String>? = null
+    /** ⌫ bilan qaytarilgan raqam — qayta formatlanmaydi */
+    private var numSkip: String? = null
+
+    private fun numberFormatAllowed(): Boolean {
+        val ei = editorInfo ?: return false
+        return prefs.numberFormat && panel == Panel.KEYS && variant == FieldVariant.NORMAL &&
+            (ei.inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
+    }
+
+    /**
+     * Bo'shliq / Enter / vergul oldidan: karta yoki telefon raqami bo'lsa — chiroyli ko'rinishga
+     * (8600123456789012 → 8600 1234 5678 9012). Formatlangan bo'lsa natija qaytadi.
+     */
+    private fun autoFormatNumber(ic: InputConnection): NumFormat.Result? {
+        if (!numberFormatAllowed()) return null
+        val r = NumFormat.trailing(textBefore(ic)) ?: return null
+        if (r.raw == numSkip) return null
+        ic.deleteSurroundingText(r.raw.length, 0)
+        cDelete(r.raw.length)
+        ic.commitText(r.formatted, 1)
+        cCommit(r.formatted)
+        return r
+    }
+
     /**
      * "=" yozildi: undan oldingi ifoda to'g'ri bo'lsa ("15+20+40+50-30="), javob darhol yoziladi → "...=95".
      * Noto'g'ri ifoda (masalan "30+4/0=") yoki shunchaki "2025=" — oddiy matn, hech narsa qo'shilmaydi.
@@ -1626,8 +1686,21 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val ic = ic() ?: return
         ime.feedback.key(KeyType.CHAR)
         markEdit()
+        val nf = if (!isTyped) NumFormat.trailing(textBefore(ic)) else null
+        if (nf != null && nf.formatted == text) {
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(nf.raw.length, 0)
+            ic.commitText("$text ", 1)
+            ic.endBatchEdit()
+            cDelete(nf.raw.length)
+            cCommit("$text ")
+            autoSpaced = true
+            lastSpaceTime = 0L
+            afterSeparator()
+            return
+        }
         if (isTyped) {
-            if (learningAllowed) ime.suggest.learn(lang, text)
+            if (learningAllowed && text.any { it.isLetter() }) ime.suggest.learn(lang, text)
             ic.commitText(" ", 1)
             cCommit(" ")
         } else {
@@ -1784,6 +1857,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         autoSpaced = true
         lastSpaceTime = 0L
         calcUndo = null
+        numUndo = null
         addRecentEmoji(emoji)
         afterSeparator()
     }

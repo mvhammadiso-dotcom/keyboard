@@ -1,5 +1,6 @@
 MROS Keyboard 10.10
 
+• Karta va telefon raqamlari oʻzi chiroyli yoziladi: 8600123456789012 → 8600 1234 5678 9012, 998901234567 → +998 90 123 45 67, 901234567 → 90 123 45 67. Raqamdan keyin boʻsh joy (yoki Enter, vergul) bosilganda formatlanadi, yozayotganda taklif qatorida ham chiqadi. Kerak boʻlmasa — darhol ⌫ bosing, asliga qaytadi. Uzcard, Humo, Visa, Mastercard
 • Boʻshliqni bosib turing — iOS kabi trackpad: harflar yoʻqoladi, barmoqni oʻngga, chapga, tepaga, pastga surib kursorni istalgan joyga olib boring. Boʻshliq ustida chapga-oʻngga surish ham ishlaydi (endi tepaga-pastga ham). Tillar roʻyxati kerak boʻlsa: Sozlamalar → Yozish → “Boʻshliqni bosib turish → Tillar”
 • Mexanik klaviatura ovozlari (Sozlamalar → Tugma ovozi turi yoki ☰ menyu): Mexanik (Blue switch), Yumshoq (Thock), Yozuv mashinkasi (Enter — qoʻngʻiroqcha), Pufakcha. Ovozlar ilovaning oʻzida yaratiladi
 • RGB effektlari: Statik, Toʻlqin (ranglar tugmalar boʻylab oqadi), Nafas (sekin yonib-oʻchadi), Tarqalish (bosilgan tugmadan rangli halqa yoyiladi). Game rejimida effektlar toʻxtaydi

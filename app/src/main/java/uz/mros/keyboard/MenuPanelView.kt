@@ -135,6 +135,7 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
         items.add(Segment("✋", "Teri rangi", listOf("✋", "✋🏻", "✋🏼", "✋🏽", "✋🏾", "✋🏿"), { p.defaultTone }, { true },
             { p.setAllTones(it) }, "emoji"))
         items.add(Toggle("💡", "Emoji takliflari", { p.emojiSuggest }, { p.emojiSuggest = it }, "suggest"))
+        items.add(Toggle("💳", "Karta / telefon raqami", { p.numberFormat }, { p.numberFormat = it }, "suggest"))
         items.add(Toggle("✨", "Suyuq effektlar", { p.liquidEffects }, { p.liquidEffects = it }, "liquid"))
         items.add(Toggle("🔠", "Tugma baloni", { p.keyPopup }, { p.keyPopup = it }, "popup"))
         items.add(Toggle("🔢", "Raqamlar qatori", { p.numberRow }, { p.numberRow = it }, "size"))

@@ -31,6 +31,7 @@ Android uchun Gboard'ga o'xshash klaviatura — **Liquid Glass** (shisha) dizayn
 - **Mexanik klaviatura ovozlari** (Blue switch, Thock, yozuv mashinkasi, pufakcha) — ilovaning o'zida sintez qilinadi
 - **RGB effektlari**: To'lqin, Nafas, Tarqalish
 - **Emoji takliflari** (salom → 👋) va hamma emojilar uchun **teri rangi**
+- **Karta va telefon raqamlari** o'zi formatlanadi: `8600 1234 5678 9012`, `+998 90 123 45 67`
 
 ## GitHub orqali APK yig'ish
 Har bir `push` dan keyin **Actions** avtomatik APK yig'adi va **Releases** bo'limiga joylaydi.

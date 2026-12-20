@@ -458,6 +458,11 @@ class SettingsActivity : Activity() {
             prefs.spaceLongPress = it
         }
         separator(typing)
+        switchRow(typing, gi(R.drawable.gi_numbers), "Karta va telefon raqamlari",
+            "8600123456789012 → 8600 1234 5678 9012, 998901234567 → +998 90 123 45 67. ⌫ — asliga qaytaradi", prefs.numberFormat) {
+            prefs.numberFormat = it
+        }
+        separator(typing)
         switchRow(typing, gi(R.drawable.gi_calc), "Kalkulyator",
             "4+7= yozing — javob oʻzi yoziladi: 4+7=11", prefs.calculator) { prefs.calculator = it }
 
@@ -1605,7 +1610,8 @@ class SettingsActivity : Activity() {
         private const val REQ_RESTORE = 76
         /** Klaviaturadan: mikrofon ruxsatini so'rash */
         const val OPEN_MIC = "mic"
-        private const val WHATS_NEW = "• Boʻshliqni bosib turing — iOS kabi trackpad: kursor oʻngga, chapga, tepaga, pastga\n" +
+        private const val WHATS_NEW = "• Karta va telefon raqamlari: 8600 1234 5678 9012, +998 90 123 45 67\n" +
+            "• Boʻshliqni bosib turing — iOS kabi trackpad: kursor oʻngga, chapga, tepaga, pastga\n" +
             "• Mexanik klaviatura ovozlari: Blue switch, Thock, yozuv mashinkasi, pufakcha\n" +
             "• RGB effektlari: Toʻlqin, Nafas, Tarqalish\n" +
             "• Emoji takliflari: salom → 👋, yurak → ❤️\n" +

@@ -240,6 +240,11 @@ class Prefs(context: Context) {
         get() = i("sound_pack", 0)
         set(v) = setI("sound_pack", v)
 
+    /** Karta va telefon raqamlarini chiroyli yozish (8600 1234 5678 9012, +998 90 123 45 67) */
+    var numberFormat: Boolean
+        get() = b("number_format", true)
+        set(v) = setB("number_format", v)
+
     var calculator: Boolean
         get() = b("calculator", true)
         set(v) = setB("calculator", v)
