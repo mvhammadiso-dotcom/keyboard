@@ -166,7 +166,7 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
         items.add(Toggle("🧠", "Soʻzlarni oʻrganish", { p.learnWords }, { p.learnWords = it }, "suggest"))
         items.add(Toggle("🅰️", "Avtomatik bosh harf", { p.autoCap }, { p.autoCap = it }, "typing"))
         items.add(Toggle("⏺️", "Ikki boʻshliq = nuqta", { p.doubleSpacePeriod }, { p.doubleSpacePeriod = it }, "typing"))
-        items.add(Toggle("🧮", "Kalkulyator (4+7=11)", { p.calculator }, { p.calculator = it }, "calc"))
+        items.add(Toggle("🧮", "Kalkulyator (5+7= → 12)", { p.calculator }, { p.calculator = it }, "calc"))
         items.add(Segment("✏️", "Tutuq", listOf("oʻ gʻ", "o' g'"), { p.apostropheStyle }, { true },
             { p.apostropheStyle = it }, "layout"))
 

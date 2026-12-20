@@ -1051,7 +1051,6 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         cCommit(text)
         if (nf != null) numUndo = Pair(nf.formatted + text, nf.raw)
         autoSpaced = false
-        if (text == "=") autoCalculate(ic)
         if (separator) {
             afterSeparator()
         } else {
@@ -1419,19 +1418,22 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     private fun updateSuggestionsNow() {
         if (panel != Panel.KEYS) return
-        if (!suggestionsAllowed || kind.isPad) {
-            toolbar.setSuggestions(null, emptyList())
-            return
-        }
         val ic = ic()
         if (ic == null) {
             toolbar.setSuggestions(null, emptyList())
             return
         }
-        val word = currentWord(textBefore(ic))
+        val before = textBefore(ic)
+        // kalkulyator: "5+7=" — javob taklif qatorida (bosilsa yoziladi), 123 panelida ham
+        val cr = if (calcAllowed()) Calc.evaluateBefore(before) else null
+        if (cr != null) {
+            toolbar.setSuggestions(cr.expression + "=", listOf(cr.value))
+            return
+        }
+        val word = if (suggestionsAllowed && !kind.isPad) currentWord(before) else ""
         if (word.isEmpty()) {
             // karta / telefon raqami yozilmoqda — taklif qatorida chiroyli ko'rinishi
-            val nf = if (numberFormatAllowed()) NumFormat.trailing(textBefore(ic)) else null
+            val nf = if (numberFormatAllowed()) NumFormat.trailing(before) else null
             if (nf != null) toolbar.setSuggestions(nf.raw, listOf(nf.formatted))
             else toolbar.setSuggestions(null, emptyList())
             return
@@ -1580,7 +1582,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     // ================= kalkulyator =================
 
-    /** Oxirgi avtomatik yozilgan javob — darhol ⌫ bosilsa, butunlay o'chiriladi */
+    /** Taklif qatoridan yozilgan javob — darhol ⌫ bosilsa, butunlay o'chiriladi */
     private var calcUndo: String? = null
 
     /** Raqam hozirgina formatlandi: (yozilgan matn, asl raqam) — ⌫ asliga qaytaradi */
@@ -1609,22 +1611,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         return r
     }
 
-    /**
-     * "=" yozildi: undan oldingi ifoda to'g'ri bo'lsa ("15+20+40+50-30="), javob darhol yoziladi → "...=95".
-     * Noto'g'ri ifoda (masalan "30+4/0=") yoki shunchaki "2025=" — oddiy matn, hech narsa qo'shilmaydi.
-     */
-    private fun autoCalculate(ic: InputConnection) {
-        if (!prefs.calculator || variant == FieldVariant.PASSWORD || editorInfo == null) return
-        val b = textBefore(ic)
-        if (!b.endsWith("=")) return
-        val r = Calc.evaluateBefore(b) ?: return
-        // "2 + 2 =" — javobdan oldin ham bo'shliq; "2+2=" — bo'shliqsiz
-        val spaced = b.length >= 2 && b[b.length - 2] == ' '
-        val out = if (spaced) " " + r.value else r.value
-        ic.commitText(out, 1)
-        cCommit(out)
-        calcUndo = out
-    }
+    /** Kalkulyator ishlaydimi: "5+7=" yozilsa javob taklif qatorida chiqadi */
+    private fun calcAllowed() = prefs.calculator && variant != FieldVariant.PASSWORD && editorInfo != null
 
     // ================= ☰ menyu (MenuPanelView.Host) =================
 
@@ -1686,6 +1674,24 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val ic = ic() ?: return
         ime.feedback.key(KeyType.CHAR)
         markEdit()
+        // kalkulyator javobi: "5+7=" → "5+7=12 "
+        val cr = if (!isTyped && calcAllowed()) Calc.evaluateBefore(textBefore(ic)) else null
+        if (cr != null && cr.value == text) {
+            val b = textBefore(ic)
+            val out = when {
+                b.endsWith(" ") -> "$text "
+                // "2 + 2 =" — javobdan oldin ham bo'shliq
+                b.length >= 2 && b[b.length - 2] == ' ' -> " $text "
+                else -> "$text "
+            }
+            ic.commitText(out, 1)
+            cCommit(out)
+            calcUndo = out
+            autoSpaced = true
+            lastSpaceTime = 0L
+            afterSeparator()
+            return
+        }
         val nf = if (!isTyped) NumFormat.trailing(textBefore(ic)) else null
         if (nf != null && nf.formatted == text) {
             ic.beginBatchEdit()

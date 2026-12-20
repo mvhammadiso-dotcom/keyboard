@@ -464,7 +464,7 @@ class SettingsActivity : Activity() {
         }
         separator(typing)
         switchRow(typing, gi(R.drawable.gi_calc), "Kalkulyator",
-            "4+7= yozing — javob oʻzi yoziladi: 4+7=11", prefs.calculator) { prefs.calculator = it }
+            "5+7= yozing — javob (12) taklif qatorida chiqadi, bossangiz yoziladi", prefs.calculator) { prefs.calculator = it }
 
         // BUFER
         val clip = section(col, "BUFER", "Yozuvni bosib turing — qadash, tahrirlash yoki oʻchirish. Uzun matnda istalgan joyni bosib tahrirlang.")
@@ -1549,7 +1549,7 @@ class SettingsActivity : Activity() {
         guideTip(box, cGray, { c, x, y, s, p -> Icons.incognito(c, x, y, s, p) }, "Inkognito",
             "☰ menyu → inkognito. Brauzerning maxfiy oynasida oʻzi yoqiladi.")
         guideTip(box, cOrange, { c, x, y, s, p -> Icons.calculator(c, x, y, s, p) }, "Kalkulyator",
-            "Gap ichida ham: 15+20+40-30= yozing — javob oʻzi qoʻshiladi (=45). Kerak boʻlmasa ⌫ bosing.")
+            "Gap ichida ham: 15+20+40-30= yozing — javob (45) taklif qatorida chiqadi, bossangiz yoziladi. 123 panelida ham ishlaydi.")
         guideTip(box, cYellow, { c, x, y, s, p ->
             p.textSize = s * 0.4f; p.style = Paint.Style.FILL
             c.drawText("(ツ)", x, y - (p.descent() + p.ascent()) / 2f, p)
@@ -1610,7 +1610,8 @@ class SettingsActivity : Activity() {
         private const val REQ_RESTORE = 76
         /** Klaviaturadan: mikrofon ruxsatini so'rash */
         const val OPEN_MIC = "mic"
-        private const val WHATS_NEW = "• Karta va telefon raqamlari: 8600 1234 5678 9012, +998 90 123 45 67\n" +
+        private const val WHATS_NEW = "• Kalkulyator: 5+7= yozing — javob taklif qatorida chiqadi, bossangiz yoziladi\n" +
+            "• Karta va telefon raqamlari: 8600 1234 5678 9012, +998 90 123 45 67\n" +
             "• Boʻshliqni bosib turing — iOS kabi trackpad: kursor oʻngga, chapga, tepaga, pastga\n" +
             "• Mexanik klaviatura ovozlari: Blue switch, Thock, yozuv mashinkasi, pufakcha\n" +
             "• RGB effektlari: Toʻlqin, Nafas, Tarqalish\n" +
