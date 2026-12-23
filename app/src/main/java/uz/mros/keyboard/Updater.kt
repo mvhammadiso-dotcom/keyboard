@@ -78,10 +78,71 @@ object Updater {
         return c
     }
 
-    /** Tarmoq so'rovi — asosiy oqimda chaqirmang. */
+    /**
+     * Oxirgi versiyani bilish. Tarmoq so'rovi — asosiy oqimda chaqirmang.
+     *
+     * Ochiq repoda GitHub API tokensiz soatiga atigi 60 so'rov beradi va bu IP bo'yicha hisoblanadi:
+     * mobil operatorlarda bitta IP ortida juda ko'p odam bo'ladi, cheklov tez tugaydi
+     * ("GitHub vaqtincha cheklov qo'ydi"). Shuning uchun versiyani oddiy sahifadan bilamiz (u bu cheklovga
+     * kirmaydi), API'ni esa faqat yangi versiya chiqqanda — "nima yangi" matni uchun so'raymiz.
+     */
     @Throws(IOException::class)
-    fun fetchLatest(): Release {
+    fun fetchLatest(ctx: Context): Release {
         if (repo.isBlank()) throw IOException("Yangilanish manbasi sozlanmagan")
+        // yopiq repo: faqat API orqali (token bilan cheklov soatiga 5000)
+        if (token.isNotBlank()) return fetchApi()
+        val web = try {
+            fetchWeb()
+        } catch (_: IOException) {
+            // sahifa orqali bo'lmadi — eski yo'l (API)
+            return fetchApi()
+        }
+        if (web.version <= currentVersion(ctx)) return web
+        return try {
+            val api = fetchApi()
+            if (api.tag == web.tag) api else web
+        } catch (_: Exception) {
+            web   // izohsiz bo'lsa ham yangilash ishlaydi
+        }
+    }
+
+    /** API'siz: github.com/<repo>/releases/latest sahifasi .../releases/tag/<tag> ga yo'naltiradi */
+    @Throws(IOException::class)
+    private fun fetchWeb(): Release {
+        val c = open("https://github.com/$repo/releases/latest", "text/html", false)
+        c.instanceFollowRedirects = false
+        val loc = try {
+            val code = c.responseCode
+            if (code !in 300..399) throw IOException("GitHub javobi: $code")
+            c.getHeaderField("Location") ?: throw IOException("Release topilmadi")
+        } finally {
+            c.disconnect()
+        }
+        val tag = Regex("/releases/tag/([^/?#]+)").find(loc)?.groupValues?.get(1)
+            ?: throw IOException("Release topilmadi")
+        val apk = findApk(tag) ?: "MROS-Keyboard-$tag.apk"
+        return Release(tag, versionFromTag(tag), "MROS Keyboard $tag", "",
+            "https://github.com/$repo/releases/download/$tag/$apk", "", 0L)
+    }
+
+    /** Release'dagi APK fayl nomi (release sahifasidagi fayllar ro'yxatidan); topilmasa — null */
+    private fun findApk(tag: String): String? = try {
+        val c = open("https://github.com/$repo/releases/expanded_assets/$tag", "text/html", false)
+        try {
+            if (c.responseCode != 200) null
+            else {
+                val html = c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                Regex("/releases/download/[^\"/]+/([^\"/]+\\.apk)\"").find(html)?.groupValues?.get(1)
+            }
+        } finally {
+            c.disconnect()
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    @Throws(IOException::class)
+    private fun fetchApi(): Release {
         val conn = open("https://api.github.com/repos/$repo/releases/latest", "application/vnd.github+json", true)
         try {
             val code = conn.responseCode
@@ -92,7 +153,7 @@ object Updater {
                 )
             }
             if (code == 401) throw IOException("Token yaroqsiz yoki muddati tugagan")
-            if (code == 403) throw IOException("GitHub vaqtincha cheklov qoʻydi, keyinroq urinib koʻring")
+            if (code == 403 || code == 429) throw IOException("GitHub vaqtincha cheklov qoʻydi, keyinroq urinib koʻring")
             if (code != 200) throw IOException("GitHub javobi: $code")
             val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val o = JSONObject(text)
@@ -125,8 +186,9 @@ object Updater {
         val p = Prefs(ctx)
         p.lastUpdateCheck = System.currentTimeMillis()
         p.latestVersion = r.version
+        // sahifa orqali bilinganda izoh bo'lmaydi — shu versiyaning avval olingan izohini o'chirmaymiz
+        if (r.notes.isNotBlank() || p.latestTag != r.tag) p.latestNotes = r.notes
         p.latestTag = r.tag
-        p.latestNotes = r.notes
     }
 
     private fun isMetered(ctx: Context): Boolean = try {
@@ -143,7 +205,7 @@ object Updater {
     fun backgroundCheck(ctx: Context) {
         val p = Prefs(ctx)
         if (repo.isBlank() || busy) return
-        val r = fetchLatest()
+        val r = fetchLatest(ctx)
         remember(ctx, r)
         if (r.version <= currentVersion(ctx)) return
         if (p.autoUpdate && p.autoInstalledVersion != r.version && !isMetered(ctx)) {

@@ -1778,7 +1778,7 @@ class SettingsActivity : Activity() {
         setUpdateBusy(true, "Tekshirilmoqda…")
         Thread {
             try {
-                val r = Updater.fetchLatest()
+                val r = Updater.fetchLatest(this)
                 Updater.remember(this, r)
                 runOnUiThread {
                     checking = false
@@ -1792,10 +1792,14 @@ class SettingsActivity : Activity() {
                     }
                 }
             } catch (e: Exception) {
+                // "Internetni tekshiring" faqat haqiqatan ulanish bo'lmaganda — aks holda asl sababini aytamiz
+                val offline = e is java.net.UnknownHostException || e is java.net.ConnectException ||
+                    e is java.net.SocketTimeoutException || e is javax.net.ssl.SSLException
+                val msg = if (offline) "Internetga ulanib boʻlmadi" else (e.message ?: "Tekshirib boʻlmadi")
                 runOnUiThread {
                     checking = false
-                    setUpdateBusy(false, e.message ?: "Tekshirib boʻlmadi")
-                    if (user) toast("Internetni tekshiring")
+                    setUpdateBusy(false, msg)
+                    if (user) toast(if (offline) "Internetni tekshiring" else msg)
                 }
             }
         }.start()
@@ -1983,7 +1987,8 @@ class SettingsActivity : Activity() {
         private const val REQ_GALLERY = 78
         /** Klaviaturadan: mikrofon ruxsatini so'rash */
         const val OPEN_MIC = "mic"
-        private const val WHATS_NEW = "• Orqa fonni olish: klaviatura shaffof shisha — orqasidagi ilova koʻrinadi (☰ menyu)\n" +
+        private const val WHATS_NEW = "• Yangilanishni tekshirish: “GitHub vaqtincha cheklov qoʻydi” xatosi tuzatildi\n" +
+            "• Orqa fonni olish: klaviatura shaffof shisha — orqasidagi ilova koʻrinadi (☰ menyu)\n" +
             "• WMS rejimi: faqat KATTA harflar — hamma joyda yoki bitta ilovada\n" +
             "• Orqa fonni xiralashtirish endi aniq koʻrinadi (telefon qoʻllasa)\n" +
             "• Ob-havo effekti: yomgʻir, qor, chaqmoq, tuman — klaviatura orqasida\n" +
