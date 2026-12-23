@@ -227,7 +227,17 @@ class MrosKeyboardService : InputMethodService() {
             val desc = clip?.description
             val sensitive = desc?.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
             if (clip == null || clip.itemCount == 0 || sensitive) null
-            else clip.getItemAt(0).coerceToText(this)?.toString()
+            else {
+                val item = clip.getItemAt(0)
+                val uri = item.uri
+                val imageMime = if (desc == null) null else (0 until desc.mimeTypeCount).map { desc.getMimeType(it) }
+                    .firstOrNull { it.startsWith("image/") }
+                if (uri != null && imageMime != null && item.text.isNullOrEmpty()) {
+                    // rasm: matn sifatida ("content://...") emas, rasm sifatida saqlanadi
+                    if (desc?.label?.toString() != ClipImages.LABEL) onClipImage(uri, imageMime)
+                    null
+                } else item.coerceToText(this)?.toString()
+            }
         } catch (_: Exception) {
             null
         } ?: return
@@ -240,6 +250,25 @@ class MrosKeyboardService : InputMethodService() {
         prefs.clips = list
         prefs.clipTime = System.currentTimeMillis()
         root?.onClipboardChanged()
+    }
+
+    private fun onClipImage(uri: android.net.Uri, mime: String) {
+        if (!prefs.clipImages || root?.incognitoActive == true) return
+        val app = applicationContext
+        Thread {
+            val f = ClipImages.importFrom(app, uri, mime, false)
+            if (f != null) android.os.Handler(android.os.Looper.getMainLooper()).post { root?.onClipboardChanged() }
+        }.start()
+    }
+
+    /** Rasmni tizim buferiga qo'yadi (maydon klaviaturadan rasm qabul qilmasa — "Qo'yish" orqali) */
+    fun copyImageToSystemClipboard(uri: android.net.Uri, mime: String): Boolean = try {
+        val cd = android.content.ClipData(android.content.ClipDescription(ClipImages.LABEL, arrayOf(mime)),
+            android.content.ClipData.Item(uri))
+        clipboard?.setPrimaryClip(cd)
+        true
+    } catch (_: Exception) {
+        false
     }
 
     fun pinClip(text: String, pin: Boolean) {

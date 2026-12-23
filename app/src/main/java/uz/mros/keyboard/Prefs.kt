@@ -205,6 +205,61 @@ class Prefs(context: Context) {
         get() = i("rgb_mode", 0)
         set(v) = setI("rgb_mode", v)
 
+    // ---------------- ob-havo ----------------
+    var weatherOn: Boolean
+        get() = b("weather_on", false)
+        set(v) = setB("weather_on", v)
+    var weatherCity: String
+        get() = s("weather_city", "")
+        set(v) = setS("weather_city", v)
+    var weatherLat: Double
+        get() = s("weather_lat", "0").toDoubleOrNull() ?: 0.0
+        set(v) = setS("weather_lat", v.toString())
+    var weatherLon: Double
+        get() = s("weather_lon", "0").toDoubleOrNull() ?: 0.0
+        set(v) = setS("weather_lon", v.toString())
+    var weatherCode: Int
+        get() = i("weather_code", 0)
+        set(v) = setI("weather_code", v)
+    var weatherDay: Boolean
+        get() = b("weather_day", true)
+        set(v) = setB("weather_day", v)
+    var weatherTemp: Int
+        get() = i("weather_temp", 0)
+        set(v) = setI("weather_temp", v)
+    var weatherWind: Int
+        get() = i("weather_wind", 0)
+        set(v) = setI("weather_wind", v)
+    var weatherTime: Long
+        get() = l("weather_time", 0L)
+        set(v) = setL("weather_time", v)
+
+    // ---------------- klaviatura mushugi ----------------
+    var petOn: Boolean
+        get() = b("pet_on", true)
+        set(v) = setB("pet_on", v)
+    /** 0 malla, 1 kulrang, 2 qora, 3 oq */
+    var petCoat: Int
+        get() = i("pet_coat", 0)
+        set(v) = setI("pet_coat", v)
+    /** Mushuk "yegan" harflar soni — shunga qarab o'sadi */
+    var petChars: Long
+        get() = l("pet_chars", 0L)
+        set(v) = setL("pet_chars", v)
+
+    // ---------------- buferdagi rasmlar ----------------
+    var clipImages: Boolean
+        get() = b("clip_images", true)
+        set(v) = setB("clip_images", v)
+    /** Galereyadagi oxirgi rasmni buferga olish (ruxsat kerak) */
+    var galleryLatest: Boolean
+        get() = b("gallery_latest", false)
+        set(v) = setB("gallery_latest", v)
+    /** Galereyadan oxirgi olingan rasm id'si — qayta olinmasin */
+    var galleryLastId: Long
+        get() = l("gallery_last_id", 0L)
+        set(v) = setL("gallery_last_id", v)
+
     /** Bayram mavzusi: 0 avto (o'z vaqtida), 1 o'chiq, 2 Yangi yil, 3 Navro'z, 4 Ramazon */
     var festiveMode: Int
         get() = i("festive_mode", 0)

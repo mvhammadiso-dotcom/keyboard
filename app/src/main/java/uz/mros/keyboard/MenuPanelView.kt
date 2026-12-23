@@ -113,6 +113,11 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
         items.add(Header("MAVZULAR"))
         items.add(Segment("🎉", "Bayram mavzusi", Festive.MODE_LABELS, { p.festiveMode }, { true },
             { p.festiveMode = it }, "theme"))
+        items.add(Toggle("🌦️", "Ob-havo effekti", { p.weatherOn }, { on ->
+            if (on && p.weatherCity.isEmpty()) toast("Avval MROS ilovasida shaharni tanlang: Ob-havo effekti → Shahar")
+            else p.weatherOn = on
+        }, "weather"))
+        items.add(Toggle("🐱", "Klaviatura mushugi", { p.petOn }, { p.petOn = it }, "pet"))
         items.add(Swatches(listOf("") + Themes.all.map { it.id }))
         items.add(Toggle("🌈", "RGB tugmalar", { p.rgbKeys }, { p.rgbKeys = it; rebuild() }, "theme"))
         if (p.rgbKeys) {

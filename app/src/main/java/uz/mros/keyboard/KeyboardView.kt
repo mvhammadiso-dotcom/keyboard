@@ -64,6 +64,13 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
             invalidate()
         }
 
+    /** Bo'sh joy tugmasida yashovchi mushuk (null — o'chiq) */
+    var pet: KeyboardCat? = null
+        set(v) {
+            field = v
+            invalidate()
+        }
+
     /** 0 o'chiq, 1 bir martalik, 2 CAPS */
     var shiftState = 0
         set(v) {
@@ -160,6 +167,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
 
     private fun pressVisual(k: Key, x: Float, y: Float) {
         pressedKeys.add(k)
+        pet?.onKey(k.type, k.rect.centerX(), k.rect.centerY(), SystemClock.uptimeMillis())
         val g0 = host.glass
         if (g0.rgb && k.type != KeyType.SPACER) {
             val now = SystemClock.uptimeMillis()
@@ -299,6 +307,8 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         }
 
         // 2) harflar (arzon) va harakatdagi tugmalar (to'liq)
+        var petDelay = -1L
+        val petNow = pet
         var keyIndex = -1
         for (k in L.allKeys) {
             keyIndex++
@@ -308,6 +318,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
                 if (animRims) g.drawRgbRim(c, k.rect, keyRadius)
                 if (festLights) g.drawFestiveLight(c, k.rect, keyRadius, keyIndex, now)
                 if (waves.isNotEmpty()) drawWaveLight(c, g, k, now)
+                if (petNow != null && k.type == KeyType.SPACE && !trackpadOn) petDelay = drawPet(c, petNow, k, g, now)
                 if (!trackpadOn) drawLabel(c, k, g)
                 continue
             }
@@ -331,6 +342,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
             }
             if (waves.isNotEmpty()) drawWaveLight(c, g, k, now)
             lit[k]?.let { drawLight(c, g, k, it, now) }
+            if (petNow != null && k.type == KeyType.SPACE && !trackpadOn) petDelay = drawPet(c, petNow, k, g, now)
             // balon ochiq bo'lsa, tugma ostidagi harfni chizmaymiz (iOS kabi)
             if (!(k === previewKey && popup == null) && !trackpadOn) drawLabel(c, k, g)
             if (scaled) c.restore()
@@ -341,7 +353,15 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
             lastFrame = 0L
             // to'lqin / nafas / bayram chiroqlari: ~30 kadr/s yetarli (batareya tejaladi)
             if (animRims || festLights) postInvalidateDelayed(33L)
+            else if (petDelay > 0L) postInvalidateDelayed(petDelay)
         }
+    }
+
+    /** Mushuk bo'sh joy yozuvini to'smasligi uchun yozuv kengligini beramiz */
+    private fun drawPet(c: Canvas, p: KeyboardCat, k: Key, g: GlassTheme, now: Long): Long {
+        labelPaint.textSize = labelSize * 0.9f
+        val half = if (spaceLabel.isEmpty()) 0f else labelPaint.measureText(spaceLabel) / 2f
+        return p.draw(c, k.rect, half, g.dark, now, host.rgbEffectsAllowed)
     }
 
     /** RGB "tarqalish": halqa yetib kelgan tugma qisqa yonadi, rang masofaga qarab kamalak bo'ylab o'zgaradi */

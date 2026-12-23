@@ -92,6 +92,8 @@ class SettingsActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refreshStatus()
+        petStatusSub?.text = KeyboardCat.describe(prefs.petChars)
+        if (weatherSub != null) refreshWeatherUi()
         val p = pendingInstall
         if (p != null && packageManager.canRequestPackageInstalls()) startInstall(p)
     }
@@ -384,6 +386,43 @@ class SettingsActivity : Activity() {
             prefs.rgbMode = it
         }
 
+        // OB-HAVO EFFEKTI
+        val wSec = section(col, "OB-HAVO EFFEKTI",
+            "Klaviatura orqasida hozirgi ob-havo: yomgʻir tomchilari, qor, momaqaldiroq (chaqmoq bilan), tuman, bulutlar, " +
+                "kunduzi quyosh, tunda yulduzlar. Har 30 daqiqada yangilanadi (internet kerak). Yomgʻir, qor va tuman bayram mavzusidan ustun turadi; " +
+                "game rejimida toʻxtaydi. Ob-havo uchun faqat shahar koordinatasi Open-Meteo xizmatiga yuboriladi — yozgan matningiz hech qayerga yuborilmaydi.")
+        val (wSw, wSub) = switchRowRef(wSec, iconWeather(), "Ob-havo effekti", Weather.statusText(prefs), prefs.weatherOn) { on ->
+            if (on && prefs.weatherCity.isEmpty()) {
+                // shahar tanlanmagan — avval tanlatamiz
+                weatherSwitch?.setChecked(false, false)
+                pickWeatherCity()
+            } else {
+                prefs.weatherOn = on
+                if (on) refreshWeatherNow()
+            }
+        }
+        weatherSwitch = wSw
+        weatherSub = wSub
+        separator(wSec)
+        val cityRow = row(wSec, tile(cTeal) { c, x, y, sz, pt -> Icons.globe(c, x, y, sz, pt) }, "Shahar",
+            prefs.weatherCity.ifEmpty { "Tanlanmagan" }, chevron())
+        weatherCitySub = subtitleOf(cityRow)
+        cityRow.setOnClickListener { pickWeatherCity() }
+
+        // KLAVIATURA MUSHUGI
+        val petSec = section(col, "KLAVIATURA MUSHUGI",
+            "Mushuk boʻsh joy tugmasida yashaydi: yozganingizga qaraydi, Enter bosilsa sakraydi, ⌫ bosilsa qulogʻini yotqizadi, " +
+                "20 soniya yozmasangiz uxlab qoladi, baʼzan u yoqdan-bu yoqqa yuradi. Har bir harf uni oʻstiradi: Mushukcha → Yosh mushuk (1 000) → " +
+                "Mushuk (5 000) → Katta mushuk (20 000) → Qirol mushuk 👑 (50 000). Inkognitoda harflar sanalmaydi, game rejimida qimirlamaydi.")
+        val (_, petSub) = switchRowRef(petSec, iconCat(), "Mushuk", KeyboardCat.describe(prefs.petChars), prefs.petOn) {
+            prefs.petOn = it
+        }
+        petStatusSub = petSub
+        separator(petSec)
+        segmentRow(petSec, tile(cOrange) { c, x, y, sz, pt -> drawCatFace(c, x, y, sz, pt) }, "Rangi", KeyboardCat.COATS, prefs.petCoat) {
+            prefs.petCoat = it
+        }
+
         // CHIROYLI SHRIFT
         val fancySec = section(col, "CHIROYLI SHRIFT",
             "Tanlangan uslubda yoziladi — Instagram nik va bio, Telegram uchun. Faqat lotin harflari va raqamlar oʻzgaradi. " +
@@ -475,12 +514,38 @@ class SettingsActivity : Activity() {
             "5+7= yozing — javob (12) taklif qatorida chiqadi, bossangiz yoziladi", prefs.calculator) { prefs.calculator = it }
 
         // BUFER
-        val clip = section(col, "BUFER", "Yozuvni bosib turing — qadash, tahrirlash yoki oʻchirish. Uzun matnda istalgan joyni bosib tahrirlang.")
+        val clip = section(col, "BUFER",
+            "Yozuvni bosib turing — qadash, tahrirlash yoki oʻchirish. Uzun matnda istalgan joyni bosib tahrirlang. " +
+                "Rasmni bosing — chatga qoʻyiladi (ilova klaviaturadan rasm qabul qilmasa — nusxalanadi, “Qoʻyish” bilan qoʻying); bosib turing — oʻchirish. " +
+                "Eng koʻpi ${ClipImages.MAX} ta rasm saqlanadi.")
         switchRow(clip, gi(R.drawable.gi_clipstrip), "Oxirgi nusxa taklif qatorida",
             "Nusxa olingan matn bir bosishda joylanadi", prefs.clipStrip) { prefs.clipStrip = it }
         separator(clip)
+        switchRow(clip, iconImage(), "Rasmlarni ham saqlash",
+            "Nusxa olingan rasmlar buferda turadi — bosing, chatga qoʻyiladi", prefs.clipImages) { prefs.clipImages = it }
+        separator(clip)
+        val (gSw, _) = switchRowRef(clip, iconImage(), "Galereyadagi oxirgi rasm",
+            "Yangi skrinshot yoki saqlangan rasm buferga oʻzi tushadi (galereyaga ruxsat kerak)",
+            prefs.galleryLatest && ClipImages.hasGalleryPermission(this)) { on ->
+            if (on && !ClipImages.hasGalleryPermission(this)) {
+                try {
+                    requestPermissions(ClipImages.galleryPermissions(), REQ_GALLERY)
+                } catch (_: Exception) {
+                    gallerySwitch?.setChecked(false, true)
+                }
+            } else {
+                prefs.galleryLatest = on
+                if (on) {
+                    prefs.galleryLastId = 0L
+                    toast("Yoqildi ✓ Klaviaturada 📋 bufer ochilganda oxirgi rasm chiqadi")
+                }
+            }
+        }
+        gallerySwitch = gSw
+        separator(clip)
         actionRow(clip, gi(R.drawable.gi_clipboard), "Bufer tarixini tozalash", red) {
             prefs.clips = emptyList()
+            ClipImages.clear(this)
             toast("Tozalandi (qadalganlar qoldi)")
         }
 
@@ -1079,6 +1144,24 @@ class SettingsActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        val granted = grantResults.any { it == android.content.pm.PackageManager.PERMISSION_GRANTED }
+        if (requestCode == REQ_GALLERY) {
+            if (granted) {
+                prefs.galleryLatest = true
+                prefs.galleryLastId = 0L
+                gallerySwitch?.setChecked(true, true)
+                toast("Ruxsat berildi ✓ Klaviaturada 📋 bufer ochilganda oxirgi rasm chiqadi")
+            } else {
+                prefs.galleryLatest = false
+                gallerySwitch?.setChecked(false, true)
+                toast("Ruxsatsiz galereyadagi rasmni olib boʻlmaydi")
+            }
+            return
+        }
+        if (requestCode == REQ_LOC) {
+            if (granted) useMyLocation() else toast("Ruxsat berilmadi — shaharni roʻyxatdan tanlang")
+            return
+        }
         if (requestCode != REQ_MIC) return
         micSub?.text = micText()
         if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -1103,6 +1186,226 @@ class SettingsActivity : Activity() {
     private val themePreviews = ArrayList<ThemePreview>()
 
     /** Mavzular galereyasi: 3 ustunli namunalar, tanlangani ko'k ramkada */
+    // ======================= ob-havo, mushuk, rasmlar =======================
+
+    private var weatherSwitch: IosSwitch? = null
+    private var weatherSub: TextView? = null
+    private var weatherCitySub: TextView? = null
+    private var petStatusSub: TextView? = null
+    private var gallerySwitch: IosSwitch? = null
+
+    /** switchRow, lekin kalit va izoh matnini qaytaradi (keyin yangilash uchun) */
+    private fun switchRowRef(parent: LinearLayout, icon: View, title: String, sub: String?, value: Boolean,
+                             onChange: (Boolean) -> Unit): Pair<IosSwitch, TextView?> {
+        val sw = IosSwitch(this, dark)
+        sw.setChecked(value, false)
+        sw.onChange = onChange
+        val r = row(parent, icon, title, sub, sw)
+        r.setOnClickListener { sw.toggle() }
+        return sw to subtitleOf(r)
+    }
+
+    private fun iconWeather() = tile(cBlue) { c, x, y, s, p ->
+        p.style = Paint.Style.FILL
+        val r = s * 0.2f
+        c.drawCircle(x - s * 0.18f, y, r, p)
+        c.drawCircle(x + s * 0.05f, y - s * 0.12f, r * 1.3f, p)
+        c.drawCircle(x + s * 0.27f, y + s * 0.02f, r * 0.95f, p)
+        c.drawRoundRect(x - s * 0.38f, y, x + s * 0.45f, y + s * 0.2f, s * 0.1f, s * 0.1f, p)
+        p.style = Paint.Style.STROKE
+        p.strokeCap = Paint.Cap.ROUND
+        for (i in 0..2) {
+            val dx = x - s * 0.2f + i * s * 0.2f
+            c.drawLine(dx, y + s * 0.32f, dx - s * 0.07f, y + s * 0.48f, p)
+        }
+        p.style = Paint.Style.FILL
+    }
+
+    private fun drawCatFace(c: Canvas, x: Float, y: Float, s: Float, p: Paint) {
+        p.style = Paint.Style.FILL
+        val path = android.graphics.Path()
+        path.moveTo(x - s * 0.42f, y - s * 0.05f)
+        path.lineTo(x - s * 0.36f, y - s * 0.5f)
+        path.lineTo(x - s * 0.08f, y - s * 0.28f)
+        path.close()
+        path.moveTo(x + s * 0.42f, y - s * 0.05f)
+        path.lineTo(x + s * 0.36f, y - s * 0.5f)
+        path.lineTo(x + s * 0.08f, y - s * 0.28f)
+        path.close()
+        c.drawPath(path, p)
+        c.drawOval(x - s * 0.45f, y - s * 0.34f, x + s * 0.45f, y + s * 0.38f, p)
+        val old = p.color
+        p.color = 0xFF3A3A3C.toInt()
+        c.drawCircle(x - s * 0.17f, y, s * 0.07f, p)
+        c.drawCircle(x + s * 0.17f, y, s * 0.07f, p)
+        p.color = 0xFFF4A1B4.toInt()
+        c.drawCircle(x, y + s * 0.13f, s * 0.05f, p)
+        p.color = old
+    }
+
+    private fun iconCat() = tile(cOrange) { c, x, y, s, p -> drawCatFace(c, x, y, s, p) }
+
+    private fun iconImage() = tile(cPurple) { c, x, y, s, p ->
+        p.style = Paint.Style.STROKE
+        p.strokeJoin = Paint.Join.ROUND
+        c.drawRoundRect(x - s * 0.42f, y - s * 0.32f, x + s * 0.42f, y + s * 0.32f, s * 0.1f, s * 0.1f, p)
+        p.style = Paint.Style.FILL
+        c.drawCircle(x + s * 0.17f, y - s * 0.1f, s * 0.08f, p)
+        val path = android.graphics.Path()
+        path.moveTo(x - s * 0.34f, y + s * 0.25f)
+        path.lineTo(x - s * 0.1f, y - s * 0.02f)
+        path.lineTo(x + s * 0.06f, y + s * 0.14f)
+        path.lineTo(x + s * 0.16f, y + s * 0.06f)
+        path.lineTo(x + s * 0.34f, y + s * 0.25f)
+        path.close()
+        c.drawPath(path, p)
+    }
+
+    private fun refreshWeatherUi() {
+        weatherSub?.text = Weather.statusText(prefs)
+        weatherCitySub?.text = prefs.weatherCity.ifEmpty { "Tanlanmagan" }
+    }
+
+    private fun refreshWeatherNow() {
+        val lat = prefs.weatherLat
+        val lon = prefs.weatherLon
+        weatherSub?.text = "Yangilanmoqda…"
+        Thread {
+            val n = Weather.fetch(lat, lon)
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                if (n != null) Weather.save(prefs, n) else toast("Ob-havoni olib boʻlmadi — internetni tekshiring")
+                refreshWeatherUi()
+            }
+        }.start()
+    }
+
+    private fun setWeatherPlace(name: String, lat: Double, lon: Double) {
+        // ~1 km aniqlik yetarli — aniq joylashuv yuborilmaydi
+        prefs.weatherLat = Math.round(lat * 100.0) / 100.0
+        prefs.weatherLon = Math.round(lon * 100.0) / 100.0
+        prefs.weatherCity = name
+        prefs.weatherTime = 0L
+        prefs.weatherOn = true
+        weatherSwitch?.setChecked(true, true)
+        refreshWeatherUi()
+        refreshWeatherNow()
+    }
+
+    private fun pickWeatherCity() {
+        val names = listOf("📍 Joylashuvim", "🔎 Boshqa shahar…") + Weather.CITIES.map { it.name }
+        dialog().setTitle("Shahar")
+            .setItems(names.toTypedArray()) { _, i ->
+                when (i) {
+                    0 -> askLocation()
+                    1 -> searchCityDialog()
+                    else -> Weather.CITIES[i - 2].let { setWeatherPlace(it.name, it.lat, it.lon) }
+                }
+            }
+            .setNegativeButton("Bekor", null)
+            .show()
+    }
+
+    private fun searchCityDialog() {
+        val input = EditText(this).apply {
+            hint = "Masalan: Chirchiq, Seul, Moskva"
+            setSingleLine()
+            setPadding(dp(20f), dp(14f), dp(20f), dp(14f))
+        }
+        dialog().setTitle("Shahar qidirish")
+            .setView(input)
+            .setPositiveButton("Qidirish") { _, _ ->
+                val q = input.text.toString().trim()
+                if (q.length < 2) {
+                    toast("Kamida 2 ta harf yozing")
+                    return@setPositiveButton
+                }
+                toast("Qidirilmoqda…")
+                Thread {
+                    val res = Weather.search(q)
+                    runOnUiThread {
+                        if (isFinishing) return@runOnUiThread
+                        when {
+                            res == null -> toast("Internetga ulanib boʻlmadi")
+                            res.isEmpty() -> toast("“$q” topilmadi")
+                            else -> dialog().setTitle("Natijalar")
+                                .setItems(res.map { if (it.region.isEmpty()) it.name else it.name + " — " + it.region }.toTypedArray()) { _, k ->
+                                    res[k].let { setWeatherPlace(it.name, it.lat, it.lon) }
+                                }
+                                .setNegativeButton("Bekor", null)
+                                .show()
+                        }
+                    }
+                }.start()
+            }
+            .setNegativeButton("Bekor", null)
+            .show()
+    }
+
+    private fun askLocation() {
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            useMyLocation()
+            return
+        }
+        try {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOC)
+        } catch (_: Exception) {
+            toast("Ruxsat soʻrab boʻlmadi — shaharni roʻyxatdan tanlang")
+        }
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun useMyLocation() {
+        val lm = getSystemService(android.location.LocationManager::class.java) ?: return
+        try {
+            var best: android.location.Location? = null
+            for (prov in lm.getProviders(true)) {
+                val l = try {
+                    lm.getLastKnownLocation(prov)
+                } catch (_: SecurityException) {
+                    null
+                }
+                if (l != null && (best == null || l.time > best.time)) best = l
+            }
+            val last = best
+            if (last != null && System.currentTimeMillis() - last.time < 6 * 3600_000L) {
+                setWeatherPlace("Joylashuvim", last.latitude, last.longitude)
+                return
+            }
+            val enabled = lm.getProviders(true)
+            val prov = listOf("fused", android.location.LocationManager.NETWORK_PROVIDER, android.location.LocationManager.PASSIVE_PROVIDER)
+                .firstOrNull { it in enabled }
+            if (prov == null) {
+                if (last != null) setWeatherPlace("Joylashuvim", last.latitude, last.longitude)
+                else toast("Joylashuv xizmati oʻchiq — telefon sozlamalarida yoqing yoki shaharni tanlang")
+                return
+            }
+            toast("Joylashuv aniqlanmoqda…")
+            val onLoc = { l: android.location.Location? ->
+                val use = l ?: last
+                if (use != null) setWeatherPlace("Joylashuvim", use.latitude, use.longitude)
+                else toast("Joylashuvni aniqlab boʻlmadi — shaharni roʻyxatdan tanlang")
+            }
+            if (Build.VERSION.SDK_INT >= 30) {
+                lm.getCurrentLocation(prov, null, mainExecutor) { l -> if (!isFinishing) onLoc(l) }
+            } else {
+                @Suppress("DEPRECATION")
+                lm.requestSingleUpdate(prov, object : android.location.LocationListener {
+                    override fun onLocationChanged(location: android.location.Location) {
+                        if (!isFinishing) onLoc(location)
+                    }
+                    @Deprecated("eski API")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) {}
+                }, android.os.Looper.getMainLooper())
+            }
+        } catch (_: Exception) {
+            toast("Joylashuvni aniqlab boʻlmadi — shaharni roʻyxatdan tanlang")
+        }
+    }
+
+
     /** "Bayram mavzusi" segmentini tashqaridan yangilash (mavzu tanlanganda — O'chiq) */
     private var festiveSeg: ((Int) -> Unit)? = null
 
@@ -1624,9 +1927,14 @@ class SettingsActivity : Activity() {
         private const val REQ_MIC = 74
         private const val REQ_BACKUP = 75
         private const val REQ_RESTORE = 76
+        private const val REQ_LOC = 77
+        private const val REQ_GALLERY = 78
         /** Klaviaturadan: mikrofon ruxsatini so'rash */
         const val OPEN_MIC = "mic"
-        private const val WHATS_NEW = "• Bayram mavzulari: 🎄 Yangi yil, 🌷 Navroʻz, 🌙 Ramazon — oʻz vaqtida oʻzi yoqiladi\n" +
+        private const val WHATS_NEW = "• Ob-havo effekti: yomgʻir, qor, chaqmoq, tuman — klaviatura orqasida\n" +
+            "• Klaviatura mushugi: boʻsh joyda yashaydi, yozganingiz sari oʻsadi\n" +
+            "• Buferda rasmlar va galereyadagi oxirgi rasm\n" +
+            "• Bayram mavzulari: 🎄 Yangi yil, 🌷 Navroʻz, 🌙 Ramazon — oʻz vaqtida oʻzi yoqiladi\n" +
             "• Kalkulyator: 5+7= yozing — javob taklif qatorida chiqadi, bossangiz yoziladi\n" +
             "• Karta va telefon raqamlari: 8600 1234 5678 9012, +998 90 123 45 67\n" +
             "• Boʻshliqni bosib turing — iOS kabi trackpad: kursor oʻngga, chapga, tepaga, pastga\n" +

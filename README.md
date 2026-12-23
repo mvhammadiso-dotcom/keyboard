@@ -30,6 +30,9 @@ Android uchun Gboard'ga o'xshash klaviatura — **Liquid Glass** (shisha) dizayn
 - **iOS kabi trackpad**: bo'shliqni bosib turib kursorni o'ngga, chapga, tepaga, pastga surish
 - **Mexanik klaviatura ovozlari** (Blue switch, Thock, yozuv mashinkasi, pufakcha) — ilovaning o'zida sintez qilinadi
 - **RGB effektlari**: To'lqin, Nafas, Tarqalish
+- **Ob-havo effekti**: yomg'ir, qor, momaqaldiroq, tuman, bulut, quyosh/yulduzlar — Open-Meteo orqali (faqat shahar koordinatasi yuboriladi)
+- **Klaviatura mushugi**: bo'sh joy tugmasida yashaydi, yozishga qarab o'sadi (5 daraja)
+- **Buferda rasmlar**: nusxa olingan rasmlar va galereyadagi oxirgi rasm, bir bosishda chatga
 - **Bayram mavzulari** (o'z vaqtida o'zi yoqiladi): 🎄 Yangi yil — qor va archa chiroqlari, 🌷 Navro'z — gulbarglar va lolalar, 🌙 Ramazon — oy, yulduzlar, oltin nur
 - **Emoji takliflari** (salom → 👋) va hamma emojilar uchun **teri rangi**
 - **Karta va telefon raqamlari** o'zi formatlanadi: `8600 1234 5678 9012`, `+998 90 123 45 67`

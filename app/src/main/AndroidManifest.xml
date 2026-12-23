@@ -11,6 +11,14 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- ovoz bilan yozish (faqat 🎤 bosilganda) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- ob-havo effekti: faqat "Joylashuvim" tanlansa so'raladi (taxminiy joylashuv, ~1 km) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- buferda galereyadagi oxirgi rasm: faqat shu sozlama yoqilsa so'raladi -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
 
     <!-- Android 11+: nutqni aniqlash xizmatini ko'ra olish uchun;
          ilovalar ro'yxati — game rejimi qaysi ilova o'yin ekanini bilishi uchun (ilovalar ma'lumoti hech qayerga yuborilmaydi) -->
@@ -73,6 +81,13 @@
             android:name=".UpdateJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- buferdagi rasmlar: chatga qo'yilganda faqat o'sha ilovaga vaqtincha o'qish ruxsati beriladi -->
+        <provider
+            android:name=".ClipImageProvider"
+            android:authorities="${applicationId}.clipimages"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <receiver
             android:name=".InstallReceiver"

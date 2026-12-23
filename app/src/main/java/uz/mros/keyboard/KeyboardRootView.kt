@@ -211,6 +211,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         applySizes()
         applyTheme()
         applyFieldType(info)
+        applyPet()
+        updateWeatherFx()
+        maybeRefreshWeather()
+        syncGallery()
 
         kind = fieldKind
         shiftState = 0
@@ -656,6 +660,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     fun onFinishInput() {
         keyboard.cancelAll()
+        savePet()
         if (panel == Panel.VOICE) showPanel(Panel.KEYS)
         if (panel == Panel.TRANSLATE) {
             endTranslation()
@@ -691,6 +696,68 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private var festiveId: String? = null
     private var festiveFx: FestiveFx? = null
 
+    /** Ob-havo effekti (null — o'chiq yoki ma'lumot eski) */
+    private var weatherFx: WeatherFx? = null
+    private var weatherFetching = false
+    private var weatherTriedAt = 0L
+
+    private fun updateWeatherFx() {
+        if (!Weather.fresh(prefs)) {
+            weatherFx = null
+            return
+        }
+        val code = prefs.weatherCode
+        val fx = WeatherFx(Weather.category(code), Weather.intensity(code), prefs.weatherDay, prefs.weatherWind.toFloat(), glass.dark, density)
+        if (weatherFx?.key != fx.key) weatherFx = fx
+    }
+
+    /** 30 daqiqadan eski bo'lsa — fonda yangilaymiz (xato bo'lsa 5 daqiqa kutamiz) */
+    private fun maybeRefreshWeather(force: Boolean = false) {
+        if (!prefs.weatherOn || prefs.weatherCity.isEmpty() || weatherFetching) return
+        val now = System.currentTimeMillis()
+        if (!force && now - prefs.weatherTime in 0 until Weather.REFRESH_MS) return
+        if (!force && now - weatherTriedAt < 5 * 60 * 1000L) return
+        weatherTriedAt = now
+        weatherFetching = true
+        val lat = prefs.weatherLat
+        val lon = prefs.weatherLon
+        Thread {
+            val n = Weather.fetch(lat, lon)
+            post {
+                weatherFetching = false
+                if (n != null) {
+                    Weather.save(prefs, n)
+                    updateWeatherFx()
+                    invalidate()
+                }
+            }
+        }.start()
+    }
+
+    /** Klaviatura mushugi: yoqish/o'chirish, rangi */
+    private fun applyPet() {
+        if (!prefs.petOn) {
+            if (keyboard.pet != null) {
+                savePet()
+                keyboard.pet = null
+            }
+            return
+        }
+        val p = keyboard.pet ?: KeyboardCat(density).also {
+            it.chars = prefs.petChars
+            it.countAllowed = { !incognitoActive }
+            it.onLevelUp = { lvl -> toast("🐱 Mushukingiz oʻsdi: ${KeyboardCat.NAMES[lvl]}!") }
+            keyboard.pet = it
+        }
+        p.coat = prefs.petCoat
+    }
+
+    private fun savePet() {
+        val p = keyboard.pet ?: return
+        if (p.chars > prefs.petChars) prefs.petChars = p.chars
+        else p.chars = prefs.petChars
+    }
+
     /** Ko'rinadigan mavzu: bayram vaqtida — bayram mavzusi, aks holda tanlangani */
     private fun effectivePreset(): ThemePreset? = Festive.preset(festiveId) ?: Themes.byId(prefs.themePreset)
 
@@ -719,6 +786,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         glass = GlassTheme(dark, density, photo = bgStamp != 0L, preset = preset, rgb = rgb,
             rgbSpan = resources.displayMetrics.widthPixels.toFloat(), rgbMode = rgbMode, festive = festiveId)
         festiveFx = festiveId?.let { if (festiveFx?.kind == it) festiveFx else FestiveFx(it, density) }
+        updateWeatherFx()
         blurActive = ime.applyWindowStyle(glass, prefs.blur && !floatingOn, floatingOn)
         invalidateAll()
     }
@@ -793,17 +861,21 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         super.dispatchDraw(canvas)
         drawTopLayer(canvas, liquid, now)
         if (animate) postInvalidateOnAnimation()
-        // bayram effektlari (qor, gulbarglar, yulduzlar): ~30 kadr/s; game rejimida to'xtaydi
-        else if (festiveFx != null && !gameActive) postInvalidateDelayed(33L)
+        // bayram va ob-havo effektlari: ~30 kadr/s; game rejimida to'xtaydi
+        else if ((festiveFx != null || weatherFx != null) && !gameActive) postInvalidateDelayed(33L)
     }
 
     /** Game rejimida effekt joyida qotadi — kadrlar o'yinga qoladi */
     private var festiveFrozen = 0L
 
     private fun drawFestive(canvas: Canvas, w: Int, h: Int, now: Long) {
-        val fx = festiveFx ?: return
+        val fx = festiveFx
+        val wx = weatherFx
+        if (fx == null && wx == null) return
         if (!gameActive) festiveFrozen = now
-        fx.draw(canvas, w, h, festiveFrozen)
+        // yomg'ir, qor, tuman, momaqaldiroq — bayram effektidan ustun; ochiq havo va bulut — bayram bo'lsa bayram
+        if (wx != null && (wx.strong || fx == null)) wx.draw(canvas, w, h, festiveFrozen)
+        else fx?.draw(canvas, w, h, festiveFrozen)
     }
 
     private fun drawDockedBackground(canvas: Canvas, liquid: Boolean, now: Long): Boolean {
@@ -907,7 +979,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                 updateAutoShift()
                 updateSuggestions()
             }
-            Panel.CLIPBOARD -> clipPanel.refresh()
+            Panel.CLIPBOARD -> {
+                clipPanel.refresh()
+                syncGallery(force = true)
+            }
             Panel.CLIP_EDIT -> {
                 if (kind.isPad) kind = LayoutKind.LETTERS
                 shiftState = 0
@@ -1571,6 +1646,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             }
             ToolbarView.ACTION_CLEAR_CLIPS -> {
                 ime.clearClips()
+                ClipImages.clear(ime)
                 clipPanel.refresh()
             }
             ToolbarView.ACTION_GAME -> {
@@ -1645,6 +1721,12 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     override fun onMenuChanged(what: String) {
         when (what) {
             "theme" -> applyTheme(force = true)
+            "pet" -> applyPet()
+            "weather" -> {
+                updateWeatherFx()
+                maybeRefreshWeather(force = true)
+                invalidate()
+            }
             "size" -> {
                 applySizes()
                 rebuildLayout()
@@ -2033,6 +2115,52 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     }
 
     override fun onClipDelete(text: String) = ime.removeClip(text)
+
+    override fun clipImageList(): List<ClipImages.Img> = if (prefs.clipImages) ClipImages.list(ime) else emptyList()
+
+    override fun onClipImageDelete(img: ClipImages.Img) = ClipImages.delete(img)
+
+    /** Rasmni maydonga qo'yamiz; maydon rasm qabul qilmasa — tizim buferiga ("Qo'yish" orqali) */
+    override fun onClipImagePaste(img: ClipImages.Img) {
+        val ic = ic() ?: return
+        if (!img.file.isFile) {
+            clipPanel.refresh()
+            return
+        }
+        val mime = ClipImages.mimeOf(img.file.name)
+        val uri = ClipImages.uriOf(ime, img.file)
+        val types = editorInfo?.contentMimeTypes
+        val accepts = types?.any { android.content.ClipDescription.compareMimeTypes(mime, it) } == true
+        if (accepts) {
+            val info = android.view.inputmethod.InputContentInfo(uri, android.content.ClipDescription("Rasm", arrayOf(mime)), null)
+            val ok = try {
+                ic.commitContent(info, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)
+            } catch (_: Exception) {
+                false
+            }
+            if (ok) {
+                showPanel(Panel.KEYS)
+                return
+            }
+        }
+        if (ime.copyImageToSystemClipboard(uri, mime)) {
+            toast("Bu maydon klaviaturadan rasm qabul qilmaydi. Rasm nusxalandi — maydonni bosib turib “Qoʻyish”ni tanlang")
+        } else toast("Rasmni qoʻyib boʻlmadi")
+    }
+
+    private var gallerySyncAt = 0L
+
+    /** Galereyada yangi rasm saqlangan bo'lsa — buferga olamiz (fonda) */
+    private fun syncGallery(force: Boolean = false) {
+        if (!prefs.clipImages || !prefs.galleryLatest || incognitoActive) return
+        val now = SystemClock.uptimeMillis()
+        if (!force && now - gallerySyncAt < 10_000L) return
+        gallerySyncAt = now
+        val app = ime.applicationContext
+        Thread {
+            if (ClipImages.syncGallery(app, prefs)) post { if (panel == Panel.CLIPBOARD) clipPanel.refresh() }
+        }.start()
+    }
 
     override fun onClipFeedback() = ime.feedback.key(KeyType.CHAR)
 
