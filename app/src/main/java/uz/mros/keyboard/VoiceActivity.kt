@@ -99,7 +99,7 @@ object VoicePending {
     }
 
     /** Klaviatura yangi maydonga ulanganda chaqiriladi; matn qo'yilsa — true */
-    fun deliver(ime: InputMethodService, info: EditorInfo): Boolean {
+    fun deliver(ime: InputMethodService, info: EditorInfo, upper: Boolean = false): Boolean {
         val t = text ?: return false
         if (SystemClock.uptimeMillis() - time > 120_000L) {
             text = null
@@ -121,6 +121,8 @@ object VoicePending {
             false
         }
         if (cap && s.isNotEmpty()) s = s.replaceFirstChar { it.uppercaseChar() }
+        // WMS rejimi: faqat KATTA harflar
+        if (upper) s = s.uppercase()
         val prefix = if (before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
         ic.commitText("$prefix$s ", 1)
         // klaviaturani qayta ko'rsatamiz (yozishda davom etish uchun)

@@ -80,6 +80,29 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
             }
         }
 
+    /** Orqa fon olinganda harflar har qanday fonda o'qilsin — yengil soya (0 — soyasiz) */
+    var labelShadow = 0
+        set(v) {
+            if (field == v) return
+            field = v
+            val r = dp(2.6f)
+            for (p in arrayOf(labelPaint, hintPaint, iconPaint)) {
+                if (v == 0) p.clearShadowLayer() else p.setShadowLayer(r, 0f, dp(0.6f), v)
+            }
+            invalidate()
+        }
+
+    /** WMS rejimi: harflar doim KATTA (Shift qulflangan ko'rinadi) */
+    var forceCaps = false
+        set(v) {
+            if (field == v) return
+            field = v
+            invalidate()
+        }
+
+    /** Amaldagi Shift holati (WMS rejimida — doim CAPS) */
+    private val effShift: Int get() = if (forceCaps) 2 else shiftState
+
     var enterAction = EnterAction.NEWLINE
         set(v) {
             if (field != v) {
@@ -450,13 +473,13 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
     private fun fillFor(k: Key): GlassTheme.Fill = when (k.type) {
         KeyType.CHAR, KeyType.SPACE -> GlassTheme.Fill.CHAR
         KeyType.ENTER -> if (isAccentEnter()) GlassTheme.Fill.ACCENT else GlassTheme.Fill.FUNC
-        KeyType.SHIFT -> if (shiftState > 0) GlassTheme.Fill.CHAR else GlassTheme.Fill.FUNC
+        KeyType.SHIFT -> if (effShift > 0) GlassTheme.Fill.CHAR else GlassTheme.Fill.FUNC
         else -> GlassTheme.Fill.FUNC
     }
 
-    fun labelFor(k: Key): String = if (k.isLetter && shiftState > 0) k.label.uppercase() else k.label
+    fun labelFor(k: Key): String = if (k.isLetter && effShift > 0) k.label.uppercase() else k.label
 
-    fun textFor(k: Key): String = if (k.isLetter && shiftState > 0) k.output.uppercase() else k.output
+    fun textFor(k: Key): String = if (k.isLetter && effShift > 0) k.output.uppercase() else k.output
 
     private fun centerY(p: Paint, cy: Float) = cy - (p.descent() + p.ascent()) / 2f
 
@@ -500,7 +523,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
             }
             KeyType.SHIFT -> {
                 iconPaint.color = g.text
-                Icons.shift(c, cx, cy, iconSize * 0.92f, iconPaint, shiftState)
+                Icons.shift(c, cx, cy, iconSize * 0.92f, iconPaint, effShift)
             }
             KeyType.BACKSPACE -> {
                 iconPaint.color = g.text
@@ -700,7 +723,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
     /** Variantlar qatorlarga bo'lingan: Layouts'da "\n" — yangi qator belgisi. */
     private fun alternatesFor(k: Key): List<List<String>> {
         if (k.alternates.isEmpty()) return emptyList()
-        val up = k.isLetter && shiftState > 0
+        val up = k.isLetter && effShift > 0
         val rows = ArrayList<List<String>>()
         var cur = ArrayList<String>()
         for (a in k.alternates) {

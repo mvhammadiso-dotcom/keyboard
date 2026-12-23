@@ -53,7 +53,7 @@ class MrosKeyboardService : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         // Google ovoz oynasidan qaytildi — aytilgan matnni maydonga qo'yamiz
-        if (attribute != null) VoicePending.deliver(this, attribute)
+        if (attribute != null) VoicePending.deliver(this, attribute, prefs.wmsFor(attribute.packageName))
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
@@ -148,7 +148,11 @@ class MrosKeyboardService : InputMethodService() {
     private var blurWasOn = false
     private var lightNavApplied: Boolean? = null
 
-    fun applyWindowStyle(g: GlassTheme, wantBlur: Boolean, floating: Boolean = false): Boolean {
+    /**
+     * @param clear orqa fon olingan (shaffof shisha)
+     * @param veil shaffof fondagi parda, %; xiralashtirish ishlasa — uning bo'yog'i shu darajada
+     */
+    fun applyWindowStyle(g: GlassTheme, wantBlur: Boolean, floating: Boolean = false, clear: Boolean = false, veil: Int = 40): Boolean {
         val w = window?.window ?: return false
         var blur = false
         if (wantBlur && Build.VERSION.SDK_INT >= 31) {
@@ -157,7 +161,9 @@ class MrosKeyboardService : InputMethodService() {
         }
         try {
             if (blur) {
-                w.setBackgroundDrawable(ColorDrawable(g.blurTint))
+                // bo'yoq juda quyuq bo'lsa (avval 90%), xiralashgan orqa fon deyarli ko'rinmasdi
+                val a = if (clear) veil.coerceIn(0, 90) * 255 / 100 else 0xB3
+                w.setBackgroundDrawable(ColorDrawable((g.blurTint and 0x00FFFFFF) or (a shl 24)))
                 if (Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius((40 * resources.displayMetrics.density).toInt())
                 blurWasOn = true
             } else {
@@ -169,8 +175,9 @@ class MrosKeyboardService : InputMethodService() {
             // suzuvchi klaviaturada oyna butunlay shaffof — ostidagi ilova ko'rinib turadi
             @Suppress("DEPRECATION")
             w.navigationBarColor = when {
-                floating -> 0
-                blur -> g.blurTint
+                // suzuvchi / xiralashgan / orqa fon olingan: navigatsiya paneli osti ham klaviatura bilan bir xil ko'rinsin
+                // (oyna foni yoki klaviaturaning o'zi u yerni ham qoplaydi)
+                floating || blur || clear -> 0
                 else -> g.bgBottom
             }
             if (Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false

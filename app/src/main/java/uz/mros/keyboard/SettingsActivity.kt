@@ -218,7 +218,9 @@ class SettingsActivity : Activity() {
         val modes = section(col, "REJIMLAR",
             "Suzuvchi klaviatura: pastki tutqichdan surib koʻchiring, oʻng burchakdan choʻzib kattalashtiring, ⤓ — joyiga qaytaradi. " +
                 "Game rejimi oʻyinlarda oʻzi yoqiladi: takliflar va animatsiyalarsiz, ixcham va tez. " +
-                "Bir qoʻlda: klaviatura bir chetga suriladi, boʻsh tomondagi ⇄ — boshqa tomonga, ↔ — toʻliq kenglik.")
+                "Bir qoʻlda: klaviatura bir chetga suriladi, boʻsh tomondagi ⇄ — boshqa tomonga, ↔ — toʻliq kenglik. " +
+                "WMS rejimi: faqat KATTA harflar — ombor (WMS) ilovalaridagi kodlar uchun; takliflar va soʻz oʻrganish oʻchadi, " +
+                "boʻsh joyda “WMS” yozuvi turadi.")
         switchRow(modes, gi(R.drawable.gi_floating), "Suzuvchi klaviatura",
             "Ekranning istalgan joyiga koʻchiring", prefs.floating) {
             prefs.floating = it
@@ -261,6 +263,30 @@ class SettingsActivity : Activity() {
                 .show()
         }
 
+        separator(modes)
+        switchRow(modes, tile(cIndigo) { c, x, y, sz, pt ->
+            pt.style = Paint.Style.FILL
+            pt.textSize = sz * 0.6f
+            c.drawText("AB", x, y - (pt.descent() + pt.ascent()) / 2f, pt)
+        }, "WMS rejimi — hamma ilovalarda", "Faqat KATTA harflar yoziladi (kodlar, SKU, joy raqamlari). " +
+            "Faqat bitta ilovada kerak boʻlsa: klaviaturada ☰ → WMS rejimi → “Bu ilova”", prefs.wmsAll) { prefs.wmsAll = it }
+        separator(modes)
+        val wmsRow = row(modes, gi(R.drawable.gi_apps), "WMS ilovalar roʻyxati", wmsListText(), chevron())
+        wmsRow.setOnClickListener {
+            if (prefs.wmsApps.isEmpty()) {
+                toast("Roʻyxat boʻsh. Klaviaturada ☰ → WMS rejimi → “Bu ilova”")
+                return@setOnClickListener
+            }
+            dialog().setTitle("WMS roʻyxatini tozalash?")
+                .setMessage(wmsAppNames())
+                .setPositiveButton("Tozalash") { _, _ ->
+                    prefs.wmsApps = emptySet()
+                    subtitleOf(wmsRow)?.text = wmsListText()
+                    toast("Tozalandi")
+                }
+                .setNegativeButton("Bekor", null)
+                .show()
+        }
         separator(modes)
         segmentRow(modes, gi(R.drawable.gi_onehand), "Bir qoʻlda yozish",
             listOf("Oʻchiq", "Chap qoʻl", "Oʻng qoʻl"), prefs.oneHand) { prefs.oneHand = it }
@@ -358,8 +384,21 @@ class SettingsActivity : Activity() {
             prefs.setAllTones(it)
         }
         separator(look)
+        switchRow(look, gi(R.drawable.gi_frost_keyboard), "Orqa fonni olish (shaffof shisha)",
+            "Klaviatura orqasidagi ilova koʻrinadi. Oʻchirsangiz — fon rangi qaytadi. ☰ menyuda ham bor", prefs.clearBg) {
+            prefs.clearBg = it
+        }
+        separator(look)
+        sliderRow(look, gi(R.drawable.gi_dim), "Shaffof fon pardasi", 0, 90, prefs.clearBgVeil.coerceIn(0, 90), "%") {
+            prefs.clearBgVeil = it
+        }
+        separator(look)
+        val blurOk = Build.VERSION.SDK_INT >= 31 &&
+            getSystemService(android.view.WindowManager::class.java)?.isCrossWindowBlurEnabled == true
         switchRow(look, gi(R.drawable.gi_blur), "Orqa fonni xiralashtirish",
-            "Tajriba: Android 12+ va telefon qoʻllasa", prefs.blur) { prefs.blur = it }
+            if (blurOk) "Orqadagi ilova xiralashib koʻrinadi (fon rasmi oʻrniga)"
+            else "Bu telefonda hozir ishlamaydi: Android 12+ va telefon qoʻllashi kerak (quvvat tejash oʻchiq boʻlsin). " +
+                "Oʻrniga “Orqa fonni olish”ni yoqing", prefs.blur) { prefs.blur = it }
 
         // MAVZULAR
         val themesSec = section(col, "MAVZULAR",
@@ -1096,6 +1135,19 @@ class SettingsActivity : Activity() {
             }
             .setNegativeButton("Bekor", null)
             .show()
+    }
+
+    private fun wmsListText(): String {
+        val n = prefs.wmsApps.size
+        return if (n == 0) "Hali yoʻq — klaviaturada ☰ → WMS → “Bu ilova”" else "$n ta ilovada yoqilgan · tozalash"
+    }
+
+    private fun wmsAppNames(): String = prefs.wmsApps.joinToString("\n") { pkg ->
+        try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+        } catch (_: Exception) {
+            pkg
+        }
     }
 
     private fun gameListText(): String {
@@ -1931,7 +1983,10 @@ class SettingsActivity : Activity() {
         private const val REQ_GALLERY = 78
         /** Klaviaturadan: mikrofon ruxsatini so'rash */
         const val OPEN_MIC = "mic"
-        private const val WHATS_NEW = "• Ob-havo effekti: yomgʻir, qor, chaqmoq, tuman — klaviatura orqasida\n" +
+        private const val WHATS_NEW = "• Orqa fonni olish: klaviatura shaffof shisha — orqasidagi ilova koʻrinadi (☰ menyu)\n" +
+            "• WMS rejimi: faqat KATTA harflar — hamma joyda yoki bitta ilovada\n" +
+            "• Orqa fonni xiralashtirish endi aniq koʻrinadi (telefon qoʻllasa)\n" +
+            "• Ob-havo effekti: yomgʻir, qor, chaqmoq, tuman — klaviatura orqasida\n" +
             "• Klaviatura mushugi: boʻsh joyda yashaydi, yozganingiz sari oʻsadi\n" +
             "• Buferda rasmlar va galereyadagi oxirgi rasm\n" +
             "• Bayram mavzulari: 🎄 Yangi yil, 🌷 Navroʻz, 🌙 Ramazon — oʻz vaqtida oʻzi yoqiladi\n" +

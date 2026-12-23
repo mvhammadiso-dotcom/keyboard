@@ -32,6 +32,8 @@ Android uchun Gboard'ga o'xshash klaviatura — **Liquid Glass** (shisha) dizayn
 - **RGB effektlari**: To'lqin, Nafas, Tarqalish
 - **Ob-havo effekti**: yomg'ir, qor, momaqaldiroq, tuman, bulut, quyosh/yulduzlar — Open-Meteo orqali (faqat shahar koordinatasi yuboriladi)
 - **Klaviatura mushugi**: bo'sh joy tugmasida yashaydi, yozishga qarab o'sadi (5 daraja)
+- **Orqa fonni olish**: shaffof shisha klaviatura — orqadagi ilova ko'rinadi (parda 0–90%), ☰ menyudan olish/qaytarish
+- **WMS rejimi**: faqat KATTA harflar — bitta ilovada yoki hamma joyda (kodlar, SKU uchun)
 - **Buferda rasmlar**: nusxa olingan rasmlar va galereyadagi oxirgi rasm, bir bosishda chatga
 - **Bayram mavzulari** (o'z vaqtida o'zi yoqiladi): 🎄 Yangi yil — qor va archa chiroqlari, 🌷 Navro'z — gulbarglar va lolalar, 🌙 Ramazon — oy, yulduzlar, oltin nur
 - **Emoji takliflari** (salom → 👋) va hamma emojilar uchun **teri rangi**

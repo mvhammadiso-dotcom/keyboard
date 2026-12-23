@@ -32,6 +32,9 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
         /** Shu ilova uchun game rejimini qo'lda tanlash mumkinmi */
         val canSetGameHere: Boolean
         fun setGameHere(on: Boolean)
+        /** WMS rejimi: 0 o'chiq, 1 shu ilovada, 2 hamma joyda */
+        val wmsState: Int
+        fun setWms(state: Int)
     }
 
     private val density = resources.displayMetrics.density
@@ -99,6 +102,15 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
         items.add(Action("✂️", "Matn tahrirlash", "Belgilash, nusxa, kesish, qoʻyish, strelkalar") {
             host.onMenuChanged("edit")
         })
+        items.add(Action(if (p.clearBg) "🎨" else "🧊", if (p.clearBg) "Orqa fonni qaytarish" else "Orqa fonni olish",
+            if (p.clearBg) "Fon rangi qaytadi" else "Klaviatura shaffof shisha boʻladi — orqasi koʻrinadi") {
+            p.clearBg = !p.clearBg
+            host.onMenuChanged("theme")
+            rebuild()
+        })
+        if (p.clearBg) {
+            items.add(Stepper("🌫️", "Parda", { p.clearBgVeil }, { p.clearBgVeil = it }, 0, 90, 10, "%", "theme"))
+        }
         items.add(Header("REJIMLAR"))
         items.add(Toggle("🪟", "Suzuvchi klaviatura", { p.floating }, { p.floating = it }, "floating"))
         items.add(Segment("🎮", "Game rejimi", listOf("Avto", "Doim", "Oʻchiq"), { p.gameMode }, { true },
@@ -110,6 +122,19 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
         items.add(Segment("🤚", "Bir qoʻlda", listOf("Oʻchiq", "Chap", "Oʻng"), { p.oneHand }, { true },
             { p.oneHand = it }, "onehand"))
         items.add(Toggle("🕶️", "Inkognito", { p.incognito }, { p.incognito = it }, "incognito"))
+        items.add(Segment("📦", "WMS rejimi", listOf("Oʻchiq", "Bu ilova", "Hammasi"), { host.wmsState }, { i ->
+            if (i == 1 && !host.canSetGameHere) {
+                toast("Bu yerda “Bu ilova” ishlamaydi — “Hammasi”ni tanlang")
+                false
+            } else true
+        }, {
+            host.setWms(it)
+            toast(when (it) {
+                1 -> "WMS: shu ilovada faqat KATTA harflar yoziladi"
+                2 -> "WMS: hamma joyda faqat KATTA harflar yoziladi"
+                else -> "WMS oʻchirildi"
+            })
+        }, "wms"))
         items.add(Header("MAVZULAR"))
         items.add(Segment("🎉", "Bayram mavzusi", Festive.MODE_LABELS, { p.festiveMode }, { true },
             { p.festiveMode = it }, "theme"))

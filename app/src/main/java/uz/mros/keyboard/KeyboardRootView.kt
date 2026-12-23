@@ -41,6 +41,17 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     override var glass: GlassTheme = GlassTheme(isDark(), density)
         private set
     private var blurActive = false
+    /** Orqa fon olingan (xiralashtirishsiz): ilova ko'rinib turadi, ustida shaffof parda */
+    private var clearActive = false
+    private var clearVeil = 40
+    private val veilPaint = Paint()
+
+    private fun drawVeil(canvas: Canvas, w: Float, h: Float) {
+        val a = clearVeil.coerceIn(0, 90) * 255 / 100
+        if (a == 0) return
+        veilPaint.color = (glass.bgBottom and 0x00FFFFFF) or (a shl 24)
+        canvas.drawRect(0f, 0f, w, h, veilPaint)
+    }
 
     private val content = LinearLayout(ime).apply { orientation = LinearLayout.VERTICAL }
     private val toolbar = ToolbarView(ime, this)
@@ -87,6 +98,12 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     private var shiftState = 0
     private var lastShiftTap = 0L
+
+    /** WMS rejimi: shu maydonda faqat KATTA harflar */
+    private var wmsActive = false
+    /** KATTA harf so'raydigan maydonda foydalanuvchi CAPS ni o'chirdi — qayta yoqmaymiz */
+    private var capsCharsOff = false
+    private var wmsToastAt = 0L
     private var lastSpaceTime = 0L
     private var autoSpaced = false
     private var lastOwnEdit = 0L
@@ -201,6 +218,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         incognitoAuto = prefs.incognitoAuto && (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
         editSelecting = false
         gameActive = computeGame()
+        wmsActive = prefs.wmsFor(currentPkg)
+        capsCharsOff = false
         if (prefs.floating != floatingOn) setFloating(prefs.floating, save = false)
         if (prefs.floatStamp != seenFloatStamp) {
             // sozlamalar oynasida o'lcham yoki joy o'zgargan
@@ -274,6 +293,12 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             learningAllowed = false
             autoCapAllowed = false
         }
+        // WMS: kodlar (SKU, joy, partiya) — takliflar va o'rganish kerak emas
+        if (wmsActive) {
+            suggestionsAllowed = false
+            learningAllowed = false
+            autoCapAllowed = false
+        }
         // inkognito: hech narsa eslab qolinmaydi
         if (incognitoActive) learningAllowed = false
         // chiroyli shrift: harflar maxsus belgilarga aylanadi — lug'at takliflari mos kelmaydi
@@ -327,6 +352,54 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     }
 
     override val canSetGameHere: Boolean get() = currentPkg != null && currentPkg != ime.packageName
+
+    // ================= WMS rejimi (faqat KATTA harf) =================
+
+    /** 0 o'chiq, 1 shu ilovada, 2 hamma joyda */
+    override val wmsState: Int
+        get() = when {
+            prefs.wmsAll -> 2
+            currentPkg != null && currentPkg in prefs.wmsApps -> 1
+            else -> 0
+        }
+
+    override fun setWms(state: Int) {
+        val pkg = currentPkg
+        val apps = prefs.wmsApps.toMutableSet()
+        when (state) {
+            0 -> {
+                prefs.wmsAll = false
+                if (pkg != null) apps.remove(pkg)
+            }
+            1 -> {
+                prefs.wmsAll = false
+                if (pkg != null) apps.add(pkg)
+            }
+            else -> prefs.wmsAll = true
+        }
+        prefs.wmsApps = apps
+        refreshWms()
+    }
+
+    private fun refreshWms() {
+        val on = prefs.wmsFor(currentPkg)
+        if (on == wmsActive) return
+        wmsActive = on
+        editorInfo?.let { applyFieldType(it) }
+        keyboard.forceCaps = wmsActive && panel == Panel.KEYS
+        rebuildLayout()
+        if (!on) {
+            shiftState = 0
+            updateAutoShift()
+        }
+        updateSuggestions()
+    }
+
+    /** Maydon KATTA harf so'raydimi (masalan, kod yoki davlat raqami) */
+    private fun capCharsField(): Boolean {
+        val t = editorInfo?.inputType ?: return false
+        return (t and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT && (t and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS) != 0
+    }
 
     // ================= suzuvchi klaviatura =================
 
@@ -564,7 +637,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         floatRect.set(content.left.toFloat(), content.top.toFloat(), content.right.toFloat(), content.bottom.toFloat())
         // soya
         floatPaint.style = Paint.Style.FILL
-        val layers = 6
+        val layers = if (clearActive) 0 else 6
         for (i in layers downTo 1) {
             val e = dp(2.2f) * i
             floatPaint.color = if (glass.dark) (0x10 shl 24) or 0x000000 else (0x0B shl 24) or 0x1A2030
@@ -578,10 +651,14 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         canvas.translate(floatRect.left, floatRect.top)
         val cw = content.width
         val ch = content.height
-        glass.drawBackground(canvas, cw, ch, false, phase)
-        if (bgStamp != 0L) {
-            val bmp = KeyboardBackground.cachedOrLoad(ime, bgStamp, bgBlur) { invalidate() }
-            if (bmp != null) KeyboardBackground.draw(canvas, bmp, cw, ch, glass.dark, bgDim)
+        if (clearActive) {
+            drawVeil(canvas, cw.toFloat(), ch.toFloat())
+        } else {
+            glass.drawBackground(canvas, cw, ch, false, phase)
+            if (bgStamp != 0L) {
+                val bmp = KeyboardBackground.cachedOrLoad(ime, bgStamp, bgBlur) { invalidate() }
+                if (bmp != null) KeyboardBackground.draw(canvas, bmp, cw, ch, glass.dark, bgDim)
+            }
         }
         drawFestive(canvas, cw, ch, now)
         canvas.translate(-floatRect.left, -floatRect.top)
@@ -604,7 +681,12 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         // nozik qirra (shisha qalinligi)
         floatPaint.style = Paint.Style.STROKE
         floatPaint.strokeWidth = dp(1f)
-        floatPaint.color = if (glass.dark) 0x33FFFFFF else 0x1F000000
+        floatPaint.color = when {
+            // orqa fon olingan: qirra biroz aniqroq — klaviatura chegarasi ko'rinib tursin
+            clearActive -> if (glass.dark) 0x66FFFFFF else 0x40000000
+            glass.dark -> 0x33FFFFFF
+            else -> 0x1F000000
+        }
         canvas.drawRoundRect(floatRect, r, r, floatPaint)
         floatPaint.style = Paint.Style.FILL
         return animate
@@ -780,14 +862,19 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val preset = effectivePreset()
         val rgb = prefs.rgbKeys
         val rgbMode = prefs.rgbMode
-        val key = "$dark|${prefs.blur}|$bgStamp|$bgBlur|$bgDim|$floatingOn|${preset?.id}|$rgb|$rgbMode"
+        val key = "$dark|${prefs.blur}|$bgStamp|$bgBlur|$bgDim|$floatingOn|${preset?.id}|$rgb|$rgbMode|${prefs.clearBg}|${prefs.clearBgVeil}"
         if (!force && key == appliedThemeKey) return
         appliedThemeKey = key
         glass = GlassTheme(dark, density, photo = bgStamp != 0L, preset = preset, rgb = rgb,
             rgbSpan = resources.displayMetrics.widthPixels.toFloat(), rgbMode = rgbMode, festive = festiveId)
         festiveFx = festiveId?.let { if (festiveFx?.kind == it) festiveFx else FestiveFx(it, density) }
         updateWeatherFx()
-        blurActive = ime.applyWindowStyle(glass, prefs.blur && !floatingOn, floatingOn)
+        blurActive = ime.applyWindowStyle(glass, prefs.blur && !floatingOn, floatingOn, clear = prefs.clearBg, veil = prefs.clearBgVeil)
+        // "orqa fonni olish" blur ishlamaydigan telefonda ham ishlaydi: shaffof oyna + yengil parda
+        clearActive = prefs.clearBg
+        clearVeil = prefs.clearBgVeil
+        keyboard.labelShadow = if (clearActive) (if (glass.dark) 0xB4000000.toInt() else 0xD9FFFFFF.toInt()) else 0
+        toolbar.textShadow = keyboard.labelShadow
         invalidateAll()
     }
 
@@ -880,10 +967,16 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     private fun drawDockedBackground(canvas: Canvas, liquid: Boolean, now: Long): Boolean {
         var animate = false
-        glass.drawBackground(canvas, width, height, blurActive, phase)
-        if (bgStamp != 0L) {
-            val bmp = KeyboardBackground.cachedOrLoad(ime, bgStamp, bgBlur) { invalidate() }
-            if (bmp != null) KeyboardBackground.draw(canvas, bmp, width, height, glass.dark, bgDim)
+        if (clearActive) {
+            // orqa fon olingan — ilova ko'rinadi, faqat yengil parda (blur bo'lsa, pardani oyna o'zi beradi)
+            if (!blurActive) drawVeil(canvas, width.toFloat(), height.toFloat())
+        } else {
+            glass.drawBackground(canvas, width, height, blurActive, phase)
+            // xiralashtirish yoqilgan va ishlayapti — fon rasmi uni to'sib qo'ymasin
+            if (bgStamp != 0L && !blurActive) {
+                val bmp = KeyboardBackground.cachedOrLoad(ime, bgStamp, bgBlur) { invalidate() }
+                if (bmp != null) KeyboardBackground.draw(canvas, bmp, width, height, glass.dark, bgDim)
+            }
         }
         drawFestive(canvas, width, height, now)
         if (liquid && glows.isNotEmpty()) {
@@ -929,6 +1022,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private fun showPanel(p: Panel) {
         val prev = panel
         panel = p
+        keyboard.forceCaps = wmsActive && p == Panel.KEYS
         toolbar.mode = when (p) {
             Panel.CLIPBOARD -> ToolbarView.Mode.CLIPBOARD
             Panel.MENU -> ToolbarView.Mode.MENU
@@ -1024,7 +1118,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             kind != LayoutKind.LETTERS -> ""
             fancyActive -> FancyText.apply(prefs.fancyStyle, lang.label)
             else -> lang.label
-        }
+        }.let { if (wmsActive && it.isNotEmpty()) "WMS · $it" else it }
         keyboard.shiftState = shiftState
         if (panel != Panel.EMOJI_SEARCH && panel != Panel.TRANSLATE && panel != Panel.CLIP_EDIT) keyboard.enterAction = enterActionFor(editorInfo)
         toolbar.invalidate()
@@ -1347,6 +1441,14 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     private fun handleShift() {
         if (kind != LayoutKind.LETTERS) return
+        if (keyboard.forceCaps) {
+            val t = SystemClock.uptimeMillis()
+            if (t - wmsToastAt > 2500L) {
+                wmsToastAt = t
+                toast("WMS rejimi: faqat KATTA harflar. Oʻchirish — ☰ menyu → WMS")
+            }
+            return
+        }
         val now = SystemClock.uptimeMillis()
         shiftState = when {
             shiftState != 2 && now - lastShiftTap < 400L -> 2   // ikki marta tez bosish = CAPS
@@ -1354,6 +1456,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             else -> 0
         }
         lastShiftTap = if (shiftState == 2) 0L else now
+        // KATTA harf maydonida CAPS o'chirildi — bu maydonda qayta majburlamaymiz
+        if (shiftState != 2 && capCharsField()) capsCharsOff = true
         keyboard.shiftState = shiftState
     }
 
@@ -1492,7 +1596,16 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     }
 
     private fun updateAutoShift() {
-        if (kind != LayoutKind.LETTERS || shiftState == 2 || panel == Panel.EMOJI_SEARCH || panel == Panel.TRANSLATE) return
+        if (kind != LayoutKind.LETTERS || panel == Panel.EMOJI_SEARCH || panel == Panel.TRANSLATE) return
+        if (autoCapAllowed && panel == Panel.KEYS && capCharsField()) {
+            // maydon faqat KATTA harf so'raydi (Gboard kabi): CAPS qulflanadi, Shift bilan o'chirsa bo'ladi
+            if (!capsCharsOff) {
+                shiftState = 2
+                keyboard.shiftState = 2
+            }
+            return
+        }
+        if (shiftState == 2) return
         val ei = editorInfo
         val ic = ic()
         val caps = if (autoCapAllowed && ei != null && ic != null) {
@@ -1722,6 +1835,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         when (what) {
             "theme" -> applyTheme(force = true)
             "pet" -> applyPet()
+            "wms" -> refreshWms()
             "weather" -> {
                 updateWeatherFx()
                 maybeRefreshWeather(force = true)
@@ -2200,6 +2314,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private fun voiceText(raw: String): String {
         var t = if (lang == Lang.UZC) UzTranslit.toCyrillic(raw) else raw
         if (voiceCap && t.isNotEmpty()) t = t.replaceFirstChar { it.uppercaseChar() }
+        if (wmsActive || (autoCapAllowed && capCharsField() && !capsCharsOff)) t = t.uppercase()
         return voicePrefix + t
     }
 

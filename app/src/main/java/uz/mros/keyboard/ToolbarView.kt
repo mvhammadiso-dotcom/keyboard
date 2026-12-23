@@ -111,6 +111,17 @@ class ToolbarView(context: Context, private val host: Host) : View(context) {
     private val divPaint = Paint()
     private val tmp = RectF()
 
+    /** Orqa fon olinganda takliflar har qanday fonda o'qilsin — yengil soya (0 — soyasiz) */
+    var textShadow = 0
+        set(v) {
+            if (field == v) return
+            field = v
+            for (p in arrayOf(textPaint, boldPaint, iconPaint)) {
+                if (v == 0) p.clearShadowLayer() else p.setShadowLayer(dp(2.6f), 0f, dp(0.6f), v)
+            }
+            invalidate()
+        }
+
     private fun showingSuggestions() = mode == Mode.NORMAL && typed != null && (suggestions.isNotEmpty() || emojis.isNotEmpty())
 
     private fun rebuildItems() {

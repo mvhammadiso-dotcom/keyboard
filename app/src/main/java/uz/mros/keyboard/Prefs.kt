@@ -52,6 +52,16 @@ class Prefs(context: Context) {
         get() = b("blur", false)
         set(v) = setB("blur", v)
 
+    /** Orqa fon olingan: klaviatura shaffof shisha — orqasidagi ilova ko'rinadi */
+    var clearBg: Boolean
+        get() = b("clear_bg", false)
+        set(v) = setB("clear_bg", v)
+
+    /** Shaffof fondagi parda, % (0 — butunlay shaffof; ko'proq — harflar yaxshiroq o'qiladi) */
+    var clearBgVeil: Int
+        get() = i("clear_bg_veil", 40)
+        set(v) = setI("clear_bg_veil", v)
+
     /** Suyuq shisha effektlari: jele animatsiya, suv to'lqini, yorug'lik */
     var liquidEffects: Boolean
         get() = b("liquid", true)
@@ -147,6 +157,18 @@ class Prefs(context: Context) {
     var noGameApps: Set<String>
         get() = s("no_game_apps", "").split(',').filter { it.isNotBlank() }.toSet()
         set(v) = setS("no_game_apps", v.joinToString(","))
+
+    /** WMS rejimi hamma ilovalarda: faqat KATTA harflar */
+    var wmsAll: Boolean
+        get() = b("wms_all", false)
+        set(v) = setB("wms_all", v)
+
+    /** WMS rejimi yoqilgan ilovalar */
+    var wmsApps: Set<String>
+        get() = s("wms_apps", "").split(',').filter { it.isNotBlank() }.toSet()
+        set(v) = setS("wms_apps", v.joinToString(","))
+
+    fun wmsFor(pkg: String?): Boolean = wmsAll || (pkg != null && pkg in wmsApps)
 
     /** Game rejimida klaviatura ixcham (pastroq) — o'yin ekrani kamroq to'siladi */
     var gameCompact: Boolean
