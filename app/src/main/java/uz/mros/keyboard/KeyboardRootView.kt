@@ -579,6 +579,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             val bmp = KeyboardBackground.cachedOrLoad(ime, bgStamp, bgBlur) { invalidate() }
             if (bmp != null) KeyboardBackground.draw(canvas, bmp, cw, ch, glass.dark, bgDim)
         }
+        drawFestive(canvas, cw, ch, now)
         canvas.translate(-floatRect.left, -floatRect.top)
         var animate = false
         if (liquid && glows.isNotEmpty()) {
@@ -686,7 +687,14 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     // ================= ko'rinish =================
 
-    private fun isDark(): Boolean = Themes.byId(prefs.themePreset)?.dark ?: when (prefs.theme) {
+    /** Hozirgi bayram mavzusi (null — yo'q) */
+    private var festiveId: String? = null
+    private var festiveFx: FestiveFx? = null
+
+    /** Ko'rinadigan mavzu: bayram vaqtida — bayram mavzusi, aks holda tanlangani */
+    private fun effectivePreset(): ThemePreset? = Festive.preset(festiveId) ?: Themes.byId(prefs.themePreset)
+
+    private fun isDark(): Boolean = effectivePreset()?.dark ?: when (prefs.theme) {
         1 -> false
         2 -> true
         else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -697,18 +705,20 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
      * qayta o'rnatish klaviatura chiqish animatsiyasini buzib, oynani "kesilgan" holda qotirib qo'yardi.
      */
     private fun applyTheme(force: Boolean = false) {
+        festiveId = Festive.active(prefs.festiveMode)
         val dark = isDark()
         bgStamp = if (KeyboardBackground.exists(ime)) prefs.bgStamp else 0L
         bgBlur = prefs.bgBlur
         bgDim = prefs.bgDim
-        val preset = Themes.byId(prefs.themePreset)
+        val preset = effectivePreset()
         val rgb = prefs.rgbKeys
         val rgbMode = prefs.rgbMode
         val key = "$dark|${prefs.blur}|$bgStamp|$bgBlur|$bgDim|$floatingOn|${preset?.id}|$rgb|$rgbMode"
         if (!force && key == appliedThemeKey) return
         appliedThemeKey = key
         glass = GlassTheme(dark, density, photo = bgStamp != 0L, preset = preset, rgb = rgb,
-            rgbSpan = resources.displayMetrics.widthPixels.toFloat(), rgbMode = rgbMode)
+            rgbSpan = resources.displayMetrics.widthPixels.toFloat(), rgbMode = rgbMode, festive = festiveId)
+        festiveFx = festiveId?.let { if (festiveFx?.kind == it) festiveFx else FestiveFx(it, density) }
         blurActive = ime.applyWindowStyle(glass, prefs.blur && !floatingOn, floatingOn)
         invalidateAll()
     }
@@ -783,6 +793,17 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         super.dispatchDraw(canvas)
         drawTopLayer(canvas, liquid, now)
         if (animate) postInvalidateOnAnimation()
+        // bayram effektlari (qor, gulbarglar, yulduzlar): ~30 kadr/s; game rejimida to'xtaydi
+        else if (festiveFx != null && !gameActive) postInvalidateDelayed(33L)
+    }
+
+    /** Game rejimida effekt joyida qotadi — kadrlar o'yinga qoladi */
+    private var festiveFrozen = 0L
+
+    private fun drawFestive(canvas: Canvas, w: Int, h: Int, now: Long) {
+        val fx = festiveFx ?: return
+        if (!gameActive) festiveFrozen = now
+        fx.draw(canvas, w, h, festiveFrozen)
     }
 
     private fun drawDockedBackground(canvas: Canvas, liquid: Boolean, now: Long): Boolean {
@@ -792,6 +813,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             val bmp = KeyboardBackground.cachedOrLoad(ime, bgStamp, bgBlur) { invalidate() }
             if (bmp != null) KeyboardBackground.draw(canvas, bmp, width, height, glass.dark, bgDim)
         }
+        drawFestive(canvas, width, height, now)
         if (liquid && glows.isNotEmpty()) {
             val it = glows.iterator()
             while (it.hasNext()) {
@@ -1499,8 +1521,12 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             ToolbarView.ACTION_CLIPBOARD -> showPanel(Panel.CLIPBOARD)
             ToolbarView.ACTION_MENU -> showPanel(Panel.MENU)
             ToolbarView.ACTION_THEME -> {
-                // tayyor mavzu tanlangan bo'lsa — avval standart mavzuga qaytamiz
-                if (prefs.themePreset.isNotEmpty()) {
+                // bayram mavzusi ko'rinib turgan bo'lsa — avval uni o'chiramiz
+                if (festiveId != null) {
+                    prefs.festiveMode = 1
+                    toast("Bayram mavzusi oʻchirildi")
+                } else if (prefs.themePreset.isNotEmpty()) {
+                    // tayyor mavzu tanlangan bo'lsa — avval standart mavzuga qaytamiz
                     prefs.themePreset = ""
                     toast("Standart mavzu")
                 } else prefs.theme = (prefs.theme + 1) % 3

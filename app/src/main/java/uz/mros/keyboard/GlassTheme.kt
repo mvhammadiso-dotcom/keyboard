@@ -26,6 +26,8 @@ class GlassTheme(
     rgbSpan: Float = 1080f,
     /** RGB effekti: 0 statik, 1 to'lqin, 2 nafas, 3 tarqalish */
     val rgbMode: Int = 0,
+    /** Bayram mavzusi (Festive.NEWYEAR / NAVRUZ / RAMADAN) yoki null */
+    val festive: String? = null,
 ) {
 
     /** Fon rasmi bo'lsa tugmalar biroz shaffof — rasm ular orqali ham ko'rinadi */
@@ -160,6 +162,40 @@ class GlassTheme(
         val inset = animRim.strokeWidth / 2f
         tmp.set(r.left + inset, r.top + inset, r.right - inset, r.bottom - inset)
         c.drawRoundRect(tmp, radius, radius, animRim)
+    }
+
+    // --- Bayram chiroqlari: Yangi yil — archa chiroqlari kabi miltillash, Ramazon — oltin to'lqin ---
+    val festiveLights: Boolean get() = festive == Festive.NEWYEAR || festive == Festive.RAMADAN
+    private val festRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = density * 1.5f
+    }
+    private val festGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = density * 2.6f
+    }
+
+    fun drawFestiveLight(c: Canvas, r: RectF, radius: Float, index: Int, timeMs: Long) {
+        val color: Int
+        val level: Float
+        if (festive == Festive.NEWYEAR) {
+            color = Festive.GARLAND[index % Festive.GARLAND.size]
+            val tw = 0.5f + 0.5f * kotlin.math.sin(timeMs / 1000f * 4.4f + index * 1.9f)
+            level = 0.22f + 0.78f * tw * tw
+        } else {
+            color = Festive.GOLD
+            val wave = 0.5f + 0.5f * kotlin.math.sin(timeMs / 1000f * 1.6f - r.centerX() / rgbSpanPx * 6.28f)
+            level = 0.18f + 0.6f * wave
+        }
+        val rgb = color and 0x00FFFFFF
+        val o = festGlow.strokeWidth / 2f
+        festGlow.color = rgb or (((if (dark) 0x6A else 0x4A) * level).toInt() shl 24)
+        tmp.set(r.left - o, r.top - o, r.right + o, r.bottom + o)
+        c.drawRoundRect(tmp, radius + o, radius + o, festGlow)
+        festRim.color = rgb or ((255 * level).toInt() shl 24)
+        val inset = festRim.strokeWidth / 2f
+        tmp.set(r.left + inset, r.top + inset, r.right - inset, r.bottom - inset)
+        c.drawRoundRect(tmp, radius, radius, festRim)
     }
 
     enum class Fill { CHAR, FUNC, ACCENT, BUBBLE, PILL }

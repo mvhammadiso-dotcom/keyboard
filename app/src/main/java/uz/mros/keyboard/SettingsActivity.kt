@@ -361,10 +361,18 @@ class SettingsActivity : Activity() {
 
         // MAVZULAR
         val themesSec = section(col, "MAVZULAR",
-            "Tayyor mavzular: gradient fon, shisha tugmalar va oʻz rangi. “Standart” — yuqoridagi Avto / Yorugʻ / Qorongʻi sozlamasiga qarab. " +
+            "Bayram mavzusi (Avto): Yangi yil 🎄 15-dekabr – 14-yanvar (qor, archa chiroqlari), Navroʻz 🌷 14–28-mart (gulbarglar, lolalar), " +
+                "Ramazon 🌙 — Ramazon oyi va Hayitning 3 kuni (oy, yulduzlar) — oʻz vaqtida oʻzi yoqiladi. Istalgan paytda qoʻlda ham tanlash mumkin. " +
+                "Tayyor mavzular: gradient fon, shisha tugmalar va oʻz rangi. “Standart” — yuqoridagi Avto / Yorugʻ / Qorongʻi sozlamasiga qarab. " +
                 "RGB — tugmalar atrofida kamalak nur (har qanday mavzu bilan): bosilgan tugma oʻz rangida yonadi, bosib turilsa geymer klaviaturasi kabi rang almashadi. " +
                 "Effektlar: Toʻlqin — ranglar tugmalar boʻylab oqadi, Nafas — sekin yonib-oʻchadi, Tarqalish — bosilgan tugmadan rangli halqa yoyiladi. " +
                 "Toʻlqin va Nafas batareyani biroz koʻproq sarflaydi; game rejimida effektlar toʻxtaydi.")
+        festiveSeg = segmentRow(themesSec, gi(R.drawable.gi_palette), "Bayram mavzusi", Festive.MODE_LABELS, prefs.festiveMode) {
+            prefs.festiveMode = it
+            val now = Festive.active(it)
+            if (now != null) toast("${Festive.nameOf(now)} mavzusi yoqildi")
+        }
+        separator(themesSec)
         buildThemeGallery(themesSec)
         separator(themesSec)
         switchRow(themesSec, gi(R.drawable.gi_rgb), "RGB tugmalar", "Kamalak qirralar; bosilganda tugma oʻz rangida yonadi, bosib turilsa rang almashadi", prefs.rgbKeys) {
@@ -1095,6 +1103,9 @@ class SettingsActivity : Activity() {
     private val themePreviews = ArrayList<ThemePreview>()
 
     /** Mavzular galereyasi: 3 ustunli namunalar, tanlangani ko'k ramkada */
+    /** "Bayram mavzusi" segmentini tashqaridan yangilash (mavzu tanlanganda — O'chiq) */
+    private var festiveSeg: ((Int) -> Unit)? = null
+
     private fun buildThemeGallery(card: LinearLayout) {
         themePreviews.clear()
         val ids = listOf("") + Themes.all.map { it.id }
@@ -1136,6 +1147,11 @@ class SettingsActivity : Activity() {
             })
             tileBox.setOnClickListener {
                 prefs.themePreset = id
+                if (Festive.active(prefs.festiveMode) != null) {
+                    prefs.festiveMode = 1
+                    festiveSeg?.invoke(1)
+                    toast("Bayram mavzusi oʻchirildi — tanlangan mavzu koʻrinadi")
+                }
                 paintSel()
                 it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
             }
@@ -1610,7 +1626,8 @@ class SettingsActivity : Activity() {
         private const val REQ_RESTORE = 76
         /** Klaviaturadan: mikrofon ruxsatini so'rash */
         const val OPEN_MIC = "mic"
-        private const val WHATS_NEW = "• Kalkulyator: 5+7= yozing — javob taklif qatorida chiqadi, bossangiz yoziladi\n" +
+        private const val WHATS_NEW = "• Bayram mavzulari: 🎄 Yangi yil, 🌷 Navroʻz, 🌙 Ramazon — oʻz vaqtida oʻzi yoqiladi\n" +
+            "• Kalkulyator: 5+7= yozing — javob taklif qatorida chiqadi, bossangiz yoziladi\n" +
             "• Karta va telefon raqamlari: 8600 1234 5678 9012, +998 90 123 45 67\n" +
             "• Boʻshliqni bosib turing — iOS kabi trackpad: kursor oʻngga, chapga, tepaga, pastga\n" +
             "• Mexanik klaviatura ovozlari: Blue switch, Thock, yozuv mashinkasi, pufakcha\n" +

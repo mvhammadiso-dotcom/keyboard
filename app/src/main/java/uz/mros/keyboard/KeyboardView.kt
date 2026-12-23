@@ -265,6 +265,8 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         if (ripples.isNotEmpty()) animating = true
         val animRims = g.rgbAnimated && host.rgbEffectsAllowed
         g.setRgbFrame(now, animRims)
+        // bayram chiroqlari (RGB yoqilgan bo'lsa — RGB qoladi)
+        val festLights = g.festiveLights && !g.rgb && host.rgbEffectsAllowed
         if (waves.isNotEmpty()) {
             waves.removeAll { now - it.start > WAVE_MS }
             if (waves.isNotEmpty()) animating = true
@@ -297,11 +299,14 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
         }
 
         // 2) harflar (arzon) va harakatdagi tugmalar (to'liq)
+        var keyIndex = -1
         for (k in L.allKeys) {
+            keyIndex++
             if (k.type == KeyType.SPACER) continue
             if (k !in animatedKeys) {
                 if (cache == null || !isCached(k)) g.drawGlass(c, k.rect, keyRadius, fillFor(k), 0f, rgbRim = !animRims)
                 if (animRims) g.drawRgbRim(c, k.rect, keyRadius)
+                if (festLights) g.drawFestiveLight(c, k.rect, keyRadius, keyIndex, now)
                 if (waves.isNotEmpty()) drawWaveLight(c, g, k, now)
                 if (!trackpadOn) drawLabel(c, k, g)
                 continue
@@ -316,6 +321,7 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
             }
             g.drawGlass(c, k.rect, keyRadius, fillFor(k), pressed, rgbRim = !animRims)
             if (animRims) g.drawRgbRim(c, k.rect, keyRadius)
+            if (festLights) g.drawFestiveLight(c, k.rect, keyRadius, keyIndex, now)
             for (r in ripples) {
                 if (r.key !== k) continue
                 val t = (now - r.start) / RIPPLE_MS.toFloat()
@@ -333,8 +339,8 @@ class KeyboardView(context: Context, private val host: Host) : View(context) {
             postInvalidateOnAnimation()
         } else {
             lastFrame = 0L
-            // to'lqin / nafas: ~30 kadr/s yetarli (batareya tejaladi)
-            if (animRims) postInvalidateDelayed(33L)
+            // to'lqin / nafas / bayram chiroqlari: ~30 kadr/s yetarli (batareya tejaladi)
+            if (animRims || festLights) postInvalidateDelayed(33L)
         }
     }
 

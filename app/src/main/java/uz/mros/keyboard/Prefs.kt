@@ -205,6 +205,11 @@ class Prefs(context: Context) {
         get() = i("rgb_mode", 0)
         set(v) = setI("rgb_mode", v)
 
+    /** Bayram mavzusi: 0 avto (o'z vaqtida), 1 o'chiq, 2 Yangi yil, 3 Navro'z, 4 Ramazon */
+    var festiveMode: Int
+        get() = i("festive_mode", 0)
+        set(v) = setI("festive_mode", v)
+
     var fancyStyle: Int
         get() = i("fancy_style", 0)
         set(v) = setI("fancy_style", v)

@@ -111,6 +111,8 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
             { p.oneHand = it }, "onehand"))
         items.add(Toggle("🕶️", "Inkognito", { p.incognito }, { p.incognito = it }, "incognito"))
         items.add(Header("MAVZULAR"))
+        items.add(Segment("🎉", "Bayram mavzusi", Festive.MODE_LABELS, { p.festiveMode }, { true },
+            { p.festiveMode = it }, "theme"))
         items.add(Swatches(listOf("") + Themes.all.map { it.id }))
         items.add(Toggle("🌈", "RGB tugmalar", { p.rgbKeys }, { p.rgbKeys = it; rebuild() }, "theme"))
         if (p.rgbKeys) {
@@ -461,8 +463,14 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
                 val yy = lastTouchY + scroll.pos
                 val i = it.cells.indexOfFirst { cell -> cell.contains(x, yy) }
                 val id = it.ids.getOrNull(i)
-                if (id != null && id != host.prefs.themePreset) {
+                val festiveOn = Festive.active(host.prefs.festiveMode) != null
+                if (id != null && (id != host.prefs.themePreset || festiveOn)) {
                     host.prefs.themePreset = id
+                    // bayram mavzusi ustidan tanlansa — bayram mavzusi o'chadi (aks holda tanlov ko'rinmasdi)
+                    if (festiveOn) {
+                        host.prefs.festiveMode = 1
+                        toast("Bayram mavzusi oʻchirildi")
+                    }
                     host.onMenuChanged("theme")
                     rebuild()
                 }
