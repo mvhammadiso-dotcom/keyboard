@@ -91,12 +91,18 @@ object Updater {
         if (repo.isBlank()) throw IOException("Yangilanish manbasi sozlanmagan")
         // yopiq repo: faqat API orqali (token bilan cheklov soatiga 5000)
         if (token.isNotBlank()) return fetchApi()
-        val web = try {
-            fetchWeb()
+        // 1) release sahifasi, 2) git teglari ro'yxati (git clone ishlatadigan yo'l), 3) API —
+        // biri cheklansa ham boshqasi bilan oxirgi versiya baribir topiladi
+        val tag = try {
+            latestTagWeb()
         } catch (_: IOException) {
-            // sahifa orqali bo'lmadi — eski yo'l (API)
-            return fetchApi()
+            try {
+                latestTagGit()
+            } catch (_: IOException) {
+                return fetchApi()
+            }
         }
+        val web = releaseFor(tag)
         if (web.version <= currentVersion(ctx)) return web
         return try {
             val api = fetchApi()
@@ -108,7 +114,7 @@ object Updater {
 
     /** API'siz: github.com/<repo>/releases/latest sahifasi .../releases/tag/<tag> ga yo'naltiradi */
     @Throws(IOException::class)
-    private fun fetchWeb(): Release {
+    private fun latestTagWeb(): String {
         val c = open("https://github.com/$repo/releases/latest", "text/html", false)
         c.instanceFollowRedirects = false
         val loc = try {
@@ -118,11 +124,38 @@ object Updater {
         } finally {
             c.disconnect()
         }
-        val tag = Regex("/releases/tag/([^/?#]+)").find(loc)?.groupValues?.get(1)
+        return Regex("/releases/tag/([^/?#]+)").find(loc)?.groupValues?.get(1)
             ?: throw IOException("Release topilmadi")
-        val apk = findApk(tag) ?: "MROS-Keyboard-$tag.apk"
-        return Release(tag, versionFromTag(tag), "MROS Keyboard $tag", "",
-            "https://github.com/$repo/releases/download/$tag/$apk", "", 0L)
+    }
+
+    /** Git orqali (git clone ishlatadigan yo'l, API cheklovi yo'q): repodagi v1.2.3 teglaridan eng kattasi */
+    @Throws(IOException::class)
+    private fun latestTagGit(): String {
+        val c = open("https://github.com/$repo.git/info/refs?service=git-upload-pack", "*/*", false)
+        try {
+            val code = c.responseCode
+            if (code != 200) throw IOException("GitHub javobi: $code")
+            val text = c.inputStream.bufferedReader(Charsets.ISO_8859_1).use { it.readText() }
+            return Regex("refs/tags/(v\\d+\\.\\d+\\.\\d+)").findAll(text).map { it.groupValues[1] }
+                .maxByOrNull { versionFromTag(it) } ?: throw IOException("Release topilmadi")
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** Teg bo'yicha release (izohsiz): APK nomi release sahifasidagi ro'yxatdan, topilmasa — odatiy nom */
+    private fun releaseFor(tag: String): Release =
+        Release(tag, versionFromTag(tag), "MROS Keyboard $tag", "", downloadUrl(tag, findApk(tag) ?: "MROS-Keyboard-$tag.apk"), "", 0L)
+
+    private fun downloadUrl(tag: String, apk: String) = "https://github.com/$repo/releases/download/$tag/$apk"
+
+    /** Oldingi muvaffaqiyatli tekshiruvdan ma'lum oxirgi versiya — hozir tekshirib bo'lmasa ham ko'rsatish va yangilash uchun */
+    fun cached(ctx: Context): Release? {
+        val p = Prefs(ctx)
+        val tag = p.latestTag
+        if (repo.isBlank() || tag.isBlank() || p.latestVersion <= 0L) return null
+        val url = p.latestApk.ifBlank { downloadUrl(tag, "MROS-Keyboard-$tag.apk") }
+        return Release(tag, p.latestVersion, "MROS Keyboard $tag", p.latestNotes, url, "", 0L)
     }
 
     /** Release'dagi APK fayl nomi (release sahifasidagi fayllar ro'yxatidan); topilmasa — null */
@@ -189,6 +222,7 @@ object Updater {
         // sahifa orqali bilinganda izoh bo'lmaydi — shu versiyaning avval olingan izohini o'chirmaymiz
         if (r.notes.isNotBlank() || p.latestTag != r.tag) p.latestNotes = r.notes
         p.latestTag = r.tag
+        p.latestApk = r.apkUrl
     }
 
     private fun isMetered(ctx: Context): Boolean = try {

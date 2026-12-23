@@ -112,6 +112,11 @@ class Prefs(context: Context) {
         get() = s("latest_notes", "")
         set(v) = setS("latest_notes", v)
 
+    /** Oxirgi versiya APK havolasi (hozir tekshirib bo'lmasa ham yangilash mumkin bo'lsin) */
+    var latestApk: String
+        get() = s("latest_apk", "")
+        set(v) = setS("latest_apk", v)
+
     /** Shaxsiy shrift o'zgargan vaqt (keshni yangilash uchun) */
     var fontStamp: Long
         get() = l("font_stamp", 0L)

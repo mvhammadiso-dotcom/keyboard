@@ -1753,13 +1753,15 @@ class SettingsActivity : Activity() {
 
     // ======================= yangilanishlar =======================
 
+    /** Har doim oxirgi (ma'lum) versiyani ko'rsatadi — tekshiruv hozir bo'lmasa ham */
     private fun updateStatusText(): String {
         val cur = Updater.currentVersion(this)
+        val mine = Updater.currentVersionName(this)
         return when {
             Updater.repo.isBlank() -> "Manba sozlanmagan"
-            prefs.latestVersion > cur -> "Yangi versiya bor: ${prefs.latestTag}"
-            prefs.lastUpdateCheck > 0L -> "Sizda eng soʻnggi versiya ✓"
-            else -> "Hozirgi versiya: ${Updater.currentVersionName(this)}"
+            prefs.latestVersion > cur -> "Yangi versiya bor: ${prefs.latestTag} (sizda $mine)"
+            prefs.latestVersion == cur -> "Oxirgi versiya: ${prefs.latestTag} — sizda shu ✓"
+            else -> "Sizdagi versiya: $mine"
         }
     }
 
@@ -1783,12 +1785,11 @@ class SettingsActivity : Activity() {
                 runOnUiThread {
                     checking = false
                     if (isFinishing) return@runOnUiThread
+                    setUpdateBusy(false, updateStatusText())
                     if (r.version > Updater.currentVersion(this)) {
-                        setUpdateBusy(false, "Yangi versiya bor: ${r.tag}")
                         showUpdateDialog(r)
                     } else {
-                        setUpdateBusy(false, "Sizda eng soʻnggi versiya ✓")
-                        if (user) toast("Sizda eng soʻnggi versiya")
+                        if (user) toast("Sizda oxirgi versiya: ${r.tag}")
                     }
                 }
             } catch (e: Exception) {
@@ -1798,11 +1799,35 @@ class SettingsActivity : Activity() {
                 val msg = if (offline) "Internetga ulanib boʻlmadi" else (e.message ?: "Tekshirib boʻlmadi")
                 runOnUiThread {
                     checking = false
-                    setUpdateBusy(false, msg)
-                    if (user) toast(if (offline) "Internetni tekshiring" else msg)
+                    if (isFinishing) return@runOnUiThread
+                    val known = Updater.cached(this)
+                    if (known != null && known.version > Updater.currentVersion(this)) {
+                        // hozir tekshirib bo'lmadi, lekin yangi versiya avvaldan ma'lum — baribir yangilash mumkin
+                        setUpdateBusy(false, updateStatusText())
+                        if (user) showUpdateDialog(known)
+                    } else {
+                        setUpdateBusy(false, if (known != null) "$msg · oxirgi maʼlum: ${known.tag}" else msg)
+                        if (user) showCheckFailed(if (offline) "Internetga ulanib boʻlmadi." else msg)
+                    }
                 }
             }
         }.start()
+    }
+
+    /** Tekshirib bo'lmadi — sababini aytamiz va oxirgi versiyani brauzerda ochishni taklif qilamiz */
+    private fun showCheckFailed(reason: String) {
+        dialog()
+            .setTitle("Tekshirib boʻlmadi")
+            .setMessage("$reason\n\nOxirgi versiyani brauzerda ochib, oʻzingiz yuklab olishingiz mumkin.")
+            .setPositiveButton("Brauzerda ochish") { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${Updater.repo}/releases/latest")))
+                } catch (_: Exception) {
+                    toast("Brauzer topilmadi")
+                }
+            }
+            .setNegativeButton("Yopish", null)
+            .show()
     }
 
     private fun showUpdateDialog(r: Updater.Release) {
@@ -1987,7 +2012,7 @@ class SettingsActivity : Activity() {
         private const val REQ_GALLERY = 78
         /** Klaviaturadan: mikrofon ruxsatini so'rash */
         const val OPEN_MIC = "mic"
-        private const val WHATS_NEW = "• Yangilanishni tekshirish: “GitHub vaqtincha cheklov qoʻydi” xatosi tuzatildi\n" +
+        private const val WHATS_NEW = "• Yangilanishlar: oxirgi versiya har doim koʻrsatiladi, GitHub cheklovi xatosi tuzatildi\n" +
             "• Orqa fonni olish: klaviatura shaffof shisha — orqasidagi ilova koʻrinadi (☰ menyu)\n" +
             "• WMS rejimi: faqat KATTA harflar — hamma joyda yoki bitta ilovada\n" +
             "• Orqa fonni xiralashtirish endi aniq koʻrinadi (telefon qoʻllasa)\n" +
