@@ -155,6 +155,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     // ---- bir martalik xabar: yangilanishdan keyin klaviatura birinchi ochilganda ----
     private var announceOn = false
+    /** karta haqiqatan chizildimi — chizilmagan bo'lsa tugmalar to'silmaydi */
+    private var announceDrawn = false
     private var announceAt = 0L
     private var announceDown = false
     private val announceCard = RectF()
@@ -168,7 +170,9 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private val announceText = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private var announceLayout: StaticLayout? = null
     private var announceLayoutKey = 0L
-    private val announceVersion by lazy { "MROS Keyboard " + Updater.currentVersionName(ime) }
+    /** O'rnatilgan versiya (jarayon davomida o'zgarmaydi — yangilanish jarayonni qayta ishga tushiradi) */
+    private val appVersion by lazy { Updater.currentVersionName(ime) }
+    private val announceVersion by lazy { "MROS Keyboard $appVersion" }
 
     private var suggestionsAllowed = true
     private var learningAllowed = true
@@ -642,12 +646,12 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean {
         // xabar ochiq: tugmalar bosilmaydi (tasodifan harf yozilmasin)
-        if (announceOn) return true
+        if (announceOn && announceDrawn) return true
         return super.onInterceptTouchEvent(ev)
     }
 
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
-        if (announceOn) {
+        if (announceOn && announceDrawn) {
             onAnnouncementTouch(e)
             return true
         }
@@ -782,8 +786,10 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         private const val CACHE_LEN = 96
         private const val TRANSLATE_DELAY_MS = 450L
 
-        /** Bir martalik xabar (10.10.30 yangilanishi). Keyingi xabar uchun ID ni almashtiring */
+        /** Bir martalik xabar (10.10.30 yangilanishi). Yangi xabar uchun ID, versiyalar va matnni almashtiring */
         private const val ANNOUNCE_ID = "2026-12-last-update"
+        /** Xabar chiqadigan versiyalar: 10.10.30 (tarmoq) va 10.10.31 (main) — kodi bir xil */
+        private val ANNOUNCE_VERSIONS = arrayOf("10.10.30", "10.10.31")
         /** 2027-02-01 00:00 (Toshkent) dan keyin umuman chiqmaydi */
         private const val ANNOUNCE_UNTIL = 1801422000000L
         private const val ANNOUNCE_TITLE = "📢 Bu oxirgi yangilanish"
@@ -802,7 +808,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     fun onFinishInput() {
         // xabar kamida 2.5 soniya ko'ringan bo'lsa — o'qildi deb hisoblaymiz, qayta chiqmaydi
-        if (announceOn && SystemClock.uptimeMillis() - announceAt >= 2500L) dismissAnnouncement()
+        if (announceOn && announceDrawn && SystemClock.uptimeMillis() - announceAt >= 2500L) dismissAnnouncement()
         keyboard.cancelAll()
         savePet()
         if (panel == Panel.VOICE) showPanel(Panel.KEYS)
@@ -1149,6 +1155,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private fun maybeShowAnnouncement() {
         if (announceOn || prefs.announceSeen == ANNOUNCE_ID) return
         if (System.currentTimeMillis() >= ANNOUNCE_UNTIL) return
+        // faqat shu yangilanishning versiyalarida — keyingi versiyalarda eskirgan xabar chiqib qolmaydi
+        if (appVersion !in ANNOUNCE_VERSIONS) return
         announceOn = true
         announceAt = SystemClock.uptimeMillis()
         keyboard.cancelAll()
@@ -1157,6 +1165,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     private fun dismissAnnouncement() {
         announceOn = false
+        announceDrawn = false
         announceDown = false
         prefs.announceSeen = ANNOUNCE_ID
         invalidate()
@@ -1187,6 +1196,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     /** Klaviatura ustida: xira parda va o'rtada shisha karta (sarlavha, matn, versiya, "Tushunarli") */
     private fun drawAnnouncement(canvas: Canvas) {
+        announceDrawn = false
         if (!announceOn) return
         val l = content.left.toFloat()
         val t = content.top.toFloat()
@@ -1204,9 +1214,9 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         announcePaint.color = if (glass.dark) 0xB3000000.toInt() else 0x80000000.toInt()
         canvas.drawRect(l, t, r, b, announcePaint)
 
-        val pad = dp(18f)
         val cw = minOf(areaR - areaL - dp(24f), dp(360f))
-        val tw = (cw - 2f * pad).toInt().coerceAtLeast(1)
+        // matn kengligi har doim bir xil (ixcham holatda ham) — qatorlar soni o'zgarmaydi
+        val tw = (cw - 2f * dp(18f)).toInt().coerceAtLeast(1)
         announceText.textSize = dp(14.5f)
         announceText.color = glass.text
         val key = (tw.toLong() shl 32) or (glass.text.toLong() and 0xFFFFFFFFL)
@@ -1219,9 +1229,14 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
                     announceLayoutKey = key
                 }
         val titleH = dp(24f)
-        val verH = dp(18f)
-        val btnH = dp(42f)
-        val ch = pad + titleH + dp(8f) + body.height + dp(4f) + verH + dp(14f) + btnH + pad
+        // gorizontal holatda klaviatura past — sig'masa ixcham: versiya qatorisiz, kichikroq oraliqlar
+        val full = dp(18f) * 2 + titleH + dp(8f) + body.height + dp(4f) + dp(18f) + dp(14f) + dp(42f)
+        val compact = full > areaB - areaT - dp(12f)
+        val pad = if (compact) dp(12f) else dp(18f)
+        val verH = if (compact) 0f else dp(18f)
+        val btnH = if (compact) dp(36f) else dp(42f)
+        val gap = if (compact) dp(10f) else dp(14f)
+        val ch = pad + titleH + dp(8f) + body.height + (if (compact) 0f else dp(4f) + verH) + gap + btnH + pad
         val cx = (areaL + areaR) / 2f
         val top = maxOf(areaT + dp(6f), (areaT + areaB) / 2f - ch / 2f)
         announceCard.set(cx - cw / 2f, top, cx + cw / 2f, top + ch)
@@ -1236,11 +1251,15 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         canvas.translate(cx - tw / 2f, y)
         body.draw(canvas)
         canvas.restore()
-        y += body.height + dp(4f)
-        announceSmall.textSize = dp(12f)
-        announceSmall.color = glass.textSecondary
-        canvas.drawText(announceVersion, cx, y + verH * 0.75f, announceSmall)
-        y += verH + dp(14f)
+        y += body.height
+        if (!compact) {
+            y += dp(4f)
+            announceSmall.textSize = dp(12f)
+            announceSmall.color = glass.textSecondary
+            canvas.drawText(announceVersion, cx, y + verH * 0.75f, announceSmall)
+            y += verH
+        }
+        y += gap
         val bw = minOf(cw - 2f * pad, dp(220f))
         announceBtn.set(cx - bw / 2f, y, cx + bw / 2f, y + btnH)
         glass.drawGlass(canvas, announceBtn, btnH / 2f, GlassTheme.Fill.ACCENT, if (announceDown) 1f else 0f, withShadow = false)
@@ -1248,6 +1267,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         announceTitle.color = 0xFFFFFFFF.toInt()
         canvas.drawText("Tushunarli", cx, announceBtn.centerY() - (announceTitle.descent() + announceTitle.ascent()) / 2f, announceTitle)
         canvas.restore()
+        announceDrawn = true
     }
 
     private fun drawTopGlows(canvas: Canvas, liquid: Boolean, now: Long) {
