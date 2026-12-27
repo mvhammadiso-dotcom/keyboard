@@ -1,0 +1,45 @@
+name: Kamchiliklar
+
+# Ilovadagi "Kamchilik yozish" oynasi "[Kamchilik] ..." nomli Issue ochadi. Bu ish uni xatolar.txt ga yozadi.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: xatolar
+
+jobs:
+  yozish:
+    if: startsWith(github.event.issue.title, '[Kamchilik]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: xatolar.txt ga yozish
+        env:
+          TITLE: ${{ github.event.issue.title }}
+          BODY: ${{ github.event.issue.body }}
+          NUMBER: ${{ github.event.issue.number }}
+          DATE: ${{ github.event.issue.created_at }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch -q origin "$BRANCH" && git reset -q --hard "origin/$BRANCH"
+            python3 - <<'PY'
+          import os
+          clean = lambda s: "".join(c for c in (s or "").replace("\r", "") if c == "\n" or c.isprintable())
+          body = clean(os.environ["BODY"]).strip()[:4000] or clean(os.environ["TITLE"])[:200]
+          with open("xatolar.txt", "a", encoding="utf-8") as f:
+              f.write(f"\n#{os.environ['NUMBER']}  {os.environ['DATE'][:16].replace('T', ' ')}\n")
+              f.write("".join(f"    {x}\n" if x else "\n" for x in body.split("\n")))
+          PY
+            git add xatolar.txt
+            git commit -q -m "xatolar.txt: #$NUMBER"
+            git push -q origin "HEAD:$BRANCH" && exit 0
+            sleep $((i * 3))
+          done
+          exit 1

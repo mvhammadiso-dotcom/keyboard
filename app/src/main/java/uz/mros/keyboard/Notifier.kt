@@ -73,7 +73,7 @@ object Notifier {
         val i = Intent(ctx, SettingsActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra(EXTRA_OPEN, OPEN_UPDATE)
-        post(ctx, 1, "Yangi versiya chiqdi: ${r.tag}", text, i, "Yangilash")
+        post(ctx, 1, "Yangi versiya chiqdi: ${Updater.shownTag(r.tag)}", text, i, "Yangilash")
     }
 
     fun updated(ctx: Context, version: String) {

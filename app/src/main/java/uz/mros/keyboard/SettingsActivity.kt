@@ -213,6 +213,9 @@ class SettingsActivity : Activity() {
         separator(upd)
         row(upd, gi(R.drawable.gi_guide), "Qoʻllanma va yangiliklar",
             "Ilovani qanday ishlatish", chevron()).setOnClickListener { showGuide(false) }
+        separator(upd)
+        row(upd, gi(R.drawable.gi_send), "Kamchilik yozish",
+            "Xato yoki taklifni yuborish", chevron()).setOnClickListener { AppNotice.report(this) }
 
         // REJIMLAR: suzuvchi klaviatura va game
         val modes = section(col, "REJIMLAR",
@@ -1785,8 +1788,8 @@ class SettingsActivity : Activity() {
         val mine = Updater.currentVersionName(this)
         return when {
             Updater.repo.isBlank() -> "Manba sozlanmagan"
-            prefs.latestVersion > cur -> "Yangi versiya bor: ${prefs.latestTag} (sizda $mine)"
-            prefs.latestVersion == cur -> "Oxirgi versiya: ${prefs.latestTag} — sizda shu ✓"
+            prefs.latestVersion > cur -> "Yangi versiya bor: ${Updater.shownTag(prefs.latestTag)} (sizda $mine)"
+            prefs.latestVersion == cur -> "Oxirgi versiya: ${Updater.shownTag(prefs.latestTag)} — sizda shu ✓"
             else -> "Sizdagi versiya: $mine"
         }
     }
@@ -1815,7 +1818,7 @@ class SettingsActivity : Activity() {
                     if (r.version > Updater.currentVersion(this)) {
                         showUpdateDialog(r)
                     } else {
-                        if (user) toast("Sizda oxirgi versiya: ${r.tag}")
+                        if (user) toast("Sizda oxirgi versiya: ${Updater.shownTag(r.tag)}")
                     }
                 }
             } catch (e: Exception) {
@@ -1832,7 +1835,7 @@ class SettingsActivity : Activity() {
                         setUpdateBusy(false, updateStatusText())
                         if (user) showUpdateDialog(known)
                     } else {
-                        setUpdateBusy(false, if (known != null) "$msg · oxirgi maʼlum: ${known.tag}" else msg)
+                        setUpdateBusy(false, if (known != null) "$msg · oxirgi maʼlum: ${Updater.shownTag(known.tag)}" else msg)
                         if (user) showCheckFailed(if (offline) "Internetga ulanib boʻlmadi." else msg)
                     }
                 }
@@ -1860,7 +1863,7 @@ class SettingsActivity : Activity() {
         val size = if (r.size > 0) "\n\nHajmi: %.1f MB".format(r.size / (1024.0 * 1024.0)) else ""
         val notes = r.notes.ifBlank { "Yangi versiyani oʻrnatasizmi?" }
         dialog()
-            .setTitle("Yangi versiya: ${r.tag}")
+            .setTitle("Yangi versiya: ${Updater.shownTag(r.tag)}")
             .setMessage(notes + size)
             .setPositiveButton("Yangilash") { _, _ -> startInstall(r) }
             .setNegativeButton("Keyinroq", null)
@@ -1901,10 +1904,13 @@ class SettingsActivity : Activity() {
 
     private fun maybeShowGuide() {
         val cur = Updater.currentVersion(this)
-        if (prefs.lastSeenVersion == cur) return
+        if (prefs.lastSeenVersion == cur) {
+            AppNotice.updated(this, null)   // telefon Android 17 ga o'tgan bo'lsa
+            return
+        }
         val updated = prefs.lastSeenVersion != 0L
         prefs.lastSeenVersion = cur
-        showGuide(updated)
+        if (!AppNotice.updated(this) { if (!isFinishing) showGuide(updated) }) showGuide(updated)
     }
 
     private fun showGuide(updated: Boolean) {

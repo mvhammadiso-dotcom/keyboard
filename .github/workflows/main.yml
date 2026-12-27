@@ -1,6 +1,7 @@
 name: Build APK
 on:
   push:
+    paths-ignore: ['xatolar.txt', 'screenshots/**', '.github/rasmlar/**', '.github/workflows/rasmlar.yml', '.github/workflows/kamchilik.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -44,7 +45,9 @@ jobs:
         run: |
           MAJOR=$(grep -E '^major=' version.properties 2>/dev/null | cut -d= -f2 | tr -d '\r ')
           MINOR=$(grep -E '^minor=' version.properties 2>/dev/null | cut -d= -f2 | tr -d '\r ')
-          echo "APP_VERSION=${MAJOR:-10}.${MINOR:-0}.${{ github.run_number }}" >> "$GITHUB_ENV"
+          BASE=$(grep -E '^base=' version.properties 2>/dev/null | cut -d= -f2 | tr -d '\r ')
+          PATCH=$(( ${{ github.run_number }} - ${BASE:-0} )); [ "$PATCH" -lt 0 ] && PATCH=0
+          echo "APP_VERSION=${MAJOR:-17}.${MINOR:-0}.$PATCH" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4

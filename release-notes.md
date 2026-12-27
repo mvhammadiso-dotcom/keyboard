@@ -1,5 +1,7 @@
-MROS Keyboard 10.10
+MROS Keyboard 17.0
 
+• Android 17 uchun yangilanish: versiya endi 17.0.0 dan boshlanadi. Android 16 va undan eski telefonlarda ilova 16.9.9 deb koʻrinadi, telefon Android 17 ga oʻtganda oʻzi 17 ga almashadi
+• Kamchilik yozish: Sozlamalarda yangi qator — nima ishlamayotganini yozib yuboring
 • ☰ menyu ixchamlashdi — endi faqat yozayotganda tez kerak boʻladiganlar: orqa fonni olish/qaytarish, tugma ovozi, tebranish, inkognito, chiroyli shrift, suzuvchi klaviatura, bir qoʻlda, shu ilovada game, WMS rejimi. Mavzular, fon rasmi, burchaklar, tillar, ovoz turi, emoji, yozish sozlamalari — MROS ilovasida (menyudagi “Barcha sozlamalar” uni ochadi). Hech bir sozlama yoʻqolmadi
 • 📋 Bufer: oxirgi 30 ta matn va oxirgi 10 ta rasm saqlanadi (avval 25 ta matn va 12 ta rasm edi). Qadalgan (📌) matnlar bu songa kirmaydi va oʻchmaydi
 • 🔳 Klaviatura burchaklari endi yumaloq: tepadagi toʻgʻri burchaklar oʻrniga 40dp yumaloq yoy, burchakdagi boʻsh joyda orqadagi ilova koʻrinadi, tepadagi yaltiroq shisha chizigʻi ham yoy boʻylab egiladi. 7 xil shakl: Toʻgʻri, Kichik (12dp), Oʻrtacha (20dp), Katta (28dp), Juda katta (40dp, standart), Yarim oy (keng, yotiq egri chiziq), Kartochka (yonlarida ham boʻshliq, suzib turgandek). Sozlamalar → Koʻrinish → “Klaviatura burchaklari”. Suzuvchi klaviatura avvalgidek oʻz yumaloq kartochkasida qoladi
