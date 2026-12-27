@@ -265,7 +265,7 @@ class MrosKeyboardService : InputMethodService() {
         if (root?.incognitoActive == true) return
         val list = ArrayList<String>()
         list.add(text)
-        for (c in prefs.clips) if (c != text && list.size < 25) list.add(c)
+        for (c in prefs.clips) if (c != text && list.size < ClipImages.MAX_TEXTS) list.add(c)
         prefs.clips = list
         prefs.clipTime = System.currentTimeMillis()
         root?.onClipboardChanged()

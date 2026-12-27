@@ -18,7 +18,7 @@ Android uchun Gboard'ga o'xshash klaviatura — **Liquid Glass** (shisha) dizayn
 - **Game rejimi**: o'yinlarda avtomatik (yoki doim / o'chiq / ilova bo'yicha qo'lda) — takliflarsiz, animatsiyasiz, ixcham
 - Raqam maydonlari uchun alohida raqam paneli, email/havola maydonlari uchun @ va / tugmalari
 - **?123 → 123**: telefon teruvchisi kabi katta raqamlar (1 2 3 / 4 5 6 / 7 8 9 / * 0 #), pastida bo'shliq
-- **☰ menyu** (klaviaturaning o'zida): mavzu Tizim/Oq/Qora, tugma ovozi, tebranish, balandlik, tillar; emoji tugmasini bosib turish ham ochadi
+- **☰ menyu** (klaviaturaning o'zida, faqat asosiylari): orqa fonni olish/qaytarish, tugma ovozi, tebranish, inkognito, chiroyli shrift, suzuvchi, bir qo'lda, shu ilovada game, WMS; qolgani — ilova sozlamalarida. Emoji tugmasini bosib turish ham ochadi
 - **Google Noto 3D emoji** (build paytida yuklanadi); uslub: 3D Noto / Tizim / Shaxsiy
 - Mavzular: **AMOLED qora** va **oq premium** (yoki tizimga qarab avto), balandlikni o'zgartirish, tebranish va ovoz sozlamalari
 - **13 ta tayyor mavzu** (gradient fon, shisha tugmalar) va **RGB tugmalar** (kamalak qirralar; bosilgan tugma oʻz rangida yonadi, bosib turilsa rang almashadi)

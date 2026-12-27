@@ -571,7 +571,7 @@ class SettingsActivity : Activity() {
         val clip = section(col, "BUFER",
             "Yozuvni bosib turing — qadash, tahrirlash yoki oʻchirish. Uzun matnda istalgan joyni bosib tahrirlang. " +
                 "Rasmni bosing — chatga qoʻyiladi (ilova klaviaturadan rasm qabul qilmasa — nusxalanadi, “Qoʻyish” bilan qoʻying); bosib turing — oʻchirish. " +
-                "Eng koʻpi ${ClipImages.MAX} ta rasm saqlanadi.")
+                "Oxirgi ${ClipImages.MAX_TEXTS} ta matn va ${ClipImages.MAX} ta rasm saqlanadi (qadalganlar alohida, ular oʻchmaydi).")
         switchRow(clip, gi(R.drawable.gi_clipstrip), "Oxirgi nusxa taklif qatorida",
             "Nusxa olingan matn bir bosishda joylanadi", prefs.clipStrip) { prefs.clipStrip = it }
         separator(clip)
@@ -1949,7 +1949,7 @@ class SettingsActivity : Activity() {
         guideTip(box, cYellow, { c, x, y, s, p -> Icons.smiley(c, x, y, s, p) }, "Emoji",
             "😊 tugmasi. Emoji ustida bosib turing — teri rangi. Tepada — qidiruv.")
         guideTip(box, cGray, { c, x, y, s, p -> Icons.menu(c, x, y, s, p) }, "☰ Menyu",
-            "Yuqoridagi ☰ yoki 😊 tugmasini bosib turing — mavzu, ovoz, tebranish, tillar.")
+            "Yuqoridagi ☰ ni bosing yoki 😊 ni bosib turing — orqa fon, ovoz, tebranish, inkognito, suzuvchi va bir qoʻlda rejim. Qolgani — shu ilovada.")
         guideTip(box, cGreen, { c, x, y, s, p ->
             p.textSize = s * 0.52f; p.style = Paint.Style.FILL
             p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -1971,7 +1971,7 @@ class SettingsActivity : Activity() {
         guideTip(box, cBlue, { c, x, y, s, p -> Icons.textCursor(c, x, y, s, p) }, "Matn tahrirlash",
             "Yuqoridagi ⌶ tugmasi: strelkalar, belgilash, hammasi, nusxa, kesish, qoʻyish, bekor qilish.")
         guideTip(box, cOrange, { c, x, y, s, p -> Icons.oneHand(c, x, y, s, p) }, "Bir qoʻlda yozish",
-            "☰ menyu → yuqoridagi ✋ tugmasi. Boʻsh tomonda: ⇄ — boshqa qoʻl, ↔ — toʻliq kenglik.")
+            "☰ menyu → “Bir qoʻlda” → Chap yoki Oʻng. Boʻsh tomonda: ⇄ — boshqa qoʻl, ↔ — toʻliq kenglik.")
         guideTip(box, cGray, { c, x, y, s, p -> Icons.incognito(c, x, y, s, p) }, "Inkognito",
             "☰ menyu → inkognito. Brauzerning maxfiy oynasida oʻzi yoqiladi.")
         guideTip(box, cOrange, { c, x, y, s, p -> Icons.calculator(c, x, y, s, p) }, "Kalkulyator",
@@ -2038,7 +2038,9 @@ class SettingsActivity : Activity() {
         private const val REQ_GALLERY = 78
         /** Klaviaturadan: mikrofon ruxsatini so'rash */
         const val OPEN_MIC = "mic"
-        private const val WHATS_NEW = "• Klaviatura burchaklari yumaloq — 7 xil shakl (Sozlamalar → Koʻrinish yoki ☰ menyu)\n" +
+        private const val WHATS_NEW = "• ☰ menyu ixcham: faqat tez kerak boʻladiganlar, qolgan sozlamalar — shu ilovada\n" +
+            "• Bufer: oxirgi 30 ta matn va 10 ta rasm saqlanadi (qadalganlar alohida)\n" +
+            "• Klaviatura burchaklari yumaloq — 7 xil shakl (Sozlamalar → Koʻrinish)\n" +
             "• Yangilanishlar: oxirgi versiya har doim koʻrsatiladi, GitHub cheklovi xatosi tuzatildi\n" +
             "• Orqa fonni olish: klaviatura shaffof shisha — orqasidagi ilova koʻrinadi (☰ menyu)\n" +
             "• WMS rejimi: faqat KATTA harflar — hamma joyda yoki bitta ilovada\n" +
@@ -2054,6 +2056,6 @@ class SettingsActivity : Activity() {
             "• RGB effektlari: Toʻlqin, Nafas, Tarqalish\n" +
             "• Emoji takliflari: salom → 👋, yurak → ❤️\n" +
             "• Emoji teri rangi — hamma emojilar uchun bir marta tanlang\n" +
-            "• Matn tahrirlash tugmasi endi doim koʻrinadi, ☰ menyuda ham bor"
+            "• Matn tahrirlash tugmasi (⌶) endi doim koʻrinadi"
     }
 }

@@ -29,7 +29,10 @@ import kotlin.math.max
  * faqat qo'yilayotgan ilovaga vaqtincha ruxsat bilan beriladi.
  */
 object ClipImages {
-    const val MAX = 12
+    /** Buferda eng ko'pi shuncha rasm turadi (eng yangilari) */
+    const val MAX = 10
+    /** Matnlar: oxirgi shuncha nusxa (qadalganlar bunga kirmaydi — ular alohida saqlanadi) */
+    const val MAX_TEXTS = 30
     /** Klaviaturaning o'zi tizim buferiga qo'ygan rasm — qayta olinmasin */
     const val LABEL = "MROS rasm"
     private const val MAX_SIDE = 1600
@@ -49,10 +52,14 @@ object ClipImages {
 
     fun list(ctx: Context): List<Img> {
         val files = dir(ctx).listFiles()?.filter { validName(it.name) } ?: return emptyList()
-        return files.map { f ->
+        val all = files.map { f ->
             val t = f.name.substringBefore('_').toLongOrNull() ?: f.lastModified()
             Img(f, t, f.name.contains("_g."))
         }.sortedByDescending { it.time }
+        if (all.size <= MAX) return all
+        // chegaradan ortig'i (masalan, avval 12 ta saqlangan bo'lsa) — eng eskilari o'chadi
+        for (i in all.drop(MAX)) delete(i)
+        return all.take(MAX)
     }
 
     fun delete(img: Img) {

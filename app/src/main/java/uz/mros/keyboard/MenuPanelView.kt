@@ -98,30 +98,30 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
     fun rebuild() {
         val p = host.prefs
         items.clear()
+        // Faqat yozayotganda tez kerak bo'ladiganlar. Qolgani (mavzular, fon, burchaklar, tillar, yozish,
+        // ovoz turi, emoji) — MROS ilovasining sozlamalarida
         items.add(Header("TEZKOR"))
-        items.add(Action("✂️", "Matn tahrirlash", "Belgilash, nusxa, kesish, qoʻyish, strelkalar") {
-            host.onMenuChanged("edit")
-        })
         items.add(Action(if (p.clearBg) "🎨" else "🧊", if (p.clearBg) "Orqa fonni qaytarish" else "Orqa fonni olish",
             if (p.clearBg) "Fon rangi qaytadi" else "Klaviatura shaffof shisha boʻladi — orqasi koʻrinadi") {
             p.clearBg = !p.clearBg
             host.onMenuChanged("theme")
             rebuild()
         })
-        if (p.clearBg) {
-            items.add(Stepper("🌫️", "Parda", { p.clearBgVeil }, { p.clearBgVeil = it }, 0, 90, 10, "%", "theme"))
-        }
+        items.add(Toggle("🔊", "Tugma ovozi", { p.sound }, { p.sound = it }, "sound"))
+        items.add(Toggle("📳", "Tebranish", { p.vibrate }, { p.vibrate = it }, "vibrate"))
+        items.add(Toggle("🕶️", "Inkognito", { p.incognito }, { p.incognito = it }, "incognito"))
+        items.add(Action("🔤", "Chiroyli shrift", FancyText.apply(p.fancyStyle, FancyText.nameOf(p.fancyStyle)) + "  ·  bosing — keyingisi") {
+            p.fancyStyle = (p.fancyStyle + 1) % FancyText.styles.size
+            host.onMenuChanged("fancy")
+            rebuild()
+        })
         items.add(Header("REJIMLAR"))
         items.add(Toggle("🪟", "Suzuvchi klaviatura", { p.floating }, { p.floating = it }, "floating"))
-        items.add(Segment("🎮", "Game rejimi", listOf("Avto", "Doim", "Oʻchiq"), { p.gameMode }, { true },
-            { p.gameMode = it }, "game"))
+        items.add(Segment("🤚", "Bir qoʻlda", listOf("Oʻchiq", "Chap", "Oʻng"), { p.oneHand }, { true },
+            { p.oneHand = it }, "onehand"))
         if (host.canSetGameHere) {
             items.add(Toggle("🕹️", "Shu ilovada game", { host.gameActive }, { host.setGameHere(it) }, "game"))
         }
-        items.add(Toggle("📐", "Game: ixcham klaviatura", { p.gameCompact }, { p.gameCompact = it }, "gamesize"))
-        items.add(Segment("🤚", "Bir qoʻlda", listOf("Oʻchiq", "Chap", "Oʻng"), { p.oneHand }, { true },
-            { p.oneHand = it }, "onehand"))
-        items.add(Toggle("🕶️", "Inkognito", { p.incognito }, { p.incognito = it }, "incognito"))
         items.add(Segment("📦", "WMS rejimi", listOf("Oʻchiq", "Bu ilova", "Hammasi"), { host.wmsState }, { i ->
             if (i == 1 && !host.canSetGameHere) {
                 toast("Bu yerda “Bu ilova” ishlamaydi — “Hammasi”ni tanlang")
@@ -135,91 +135,8 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
                 else -> "WMS oʻchirildi"
             })
         }, "wms"))
-        items.add(Header("MAVZULAR"))
-        items.add(Segment("🎉", "Bayram mavzusi", Festive.MODE_LABELS, { p.festiveMode }, { true },
-            { p.festiveMode = it }, "theme"))
-        items.add(Toggle("🌦️", "Ob-havo effekti", { p.weatherOn }, { on ->
-            if (on && p.weatherCity.isEmpty()) toast("Avval MROS ilovasida shaharni tanlang: Ob-havo effekti → Shahar")
-            else p.weatherOn = on
-        }, "weather"))
-        items.add(Toggle("🐱", "Klaviatura mushugi", { p.petOn }, { p.petOn = it }, "pet"))
-        items.add(Swatches(listOf("") + Themes.all.map { it.id }))
-        items.add(Toggle("🌈", "RGB tugmalar", { p.rgbKeys }, { p.rgbKeys = it; rebuild() }, "theme"))
-        if (p.rgbKeys) {
-            items.add(Segment("💫", "RGB effekti", listOf("Statik", "Toʻlqin", "Nafas", "Tarqalish"), { p.rgbMode }, { true },
-                { p.rgbMode = it }, "theme"))
-        }
-        items.add(Header("KOʻRINISH"))
-        if (p.themePreset.isEmpty()) {
-            items.add(Segment("🎨", "Mavzu", listOf("Tizim", "Oq", "Qora"), { p.theme }, { true }, { p.theme = it }, "theme"))
-        }
-        items.add(Action("🔳", "Burchaklar", Corners.label(p.cornerStyle) + "  ·  bosing — keyingisi") {
-            p.cornerStyle = (p.cornerStyle + 1) % Corners.LABELS.size
-            host.onMenuChanged("theme")
-            rebuild()
-        })
-        items.add(Action("🔤", "Chiroyli shrift", FancyText.apply(p.fancyStyle, FancyText.nameOf(p.fancyStyle)) + "  ·  bosing — keyingisi") {
-            p.fancyStyle = (p.fancyStyle + 1) % FancyText.styles.size
-            host.onMenuChanged("fancy")
-            rebuild()
-        })
-        items.add(Segment("😀", "Emoji", listOf("3D Noto", "Tizim", "Shaxsiy"), { p.emojiStyle }, { i ->
-            if (i == 2 && !CustomFont.exists(context)) {
-                toast("Shaxsiy shrift yuklanmagan — ilovada TTF faylni tanlang")
-                false
-            } else true
-        }, { p.emojiStyle = it }, "emoji"))
-        items.add(Segment("✋", "Teri rangi", listOf("✋", "✋🏻", "✋🏼", "✋🏽", "✋🏾", "✋🏿"), { p.defaultTone }, { true },
-            { p.setAllTones(it) }, "emoji"))
-        items.add(Toggle("💡", "Emoji takliflari", { p.emojiSuggest }, { p.emojiSuggest = it }, "suggest"))
-        items.add(Toggle("💳", "Karta / telefon raqami", { p.numberFormat }, { p.numberFormat = it }, "suggest"))
-        items.add(Toggle("✨", "Suyuq effektlar", { p.liquidEffects }, { p.liquidEffects = it }, "liquid"))
-        items.add(Toggle("🔠", "Tugma baloni", { p.keyPopup }, { p.keyPopup = it }, "popup"))
-        items.add(Toggle("🔢", "Raqamlar qatori", { p.numberRow }, { p.numberRow = it }, "size"))
-        items.add(Stepper("📏", "Balandlik", { p.heightPercent }, { p.heightPercent = it }, 80, 140, 5, "%", "size"))
-        if (KeyboardBackground.exists(context) && p.bgStamp != 0L) {
-            items.add(Stepper("🌗", "Fon pardasi", { p.bgDim }, { p.bgDim = it }, 0, 80, 10, "%", "background"))
-            items.add(Toggle("💧", "Fonni xiralashtirish", { p.bgBlur }, { p.bgBlur = it }, "background"))
-        }
-        items.add(Action("🖼️", "Fon rasmi", "Ilovada rasm tanlang", host::onOpenApp))
-
-        items.add(Header("TOVUSH VA TEBRANISH"))
-        items.add(Toggle("🔊", "Tugma ovozi", { p.sound }, { p.sound = it }, "sound"))
-        items.add(Action("⌨️", "Ovoz turi", KeySynth.NAMES[p.soundPack.coerceIn(0, KeySynth.NAMES.size - 1)] + "  ·  bosing — keyingisi") {
-            p.soundPack = (p.soundPack + 1) % KeySynth.NAMES.size
-            if (!p.sound) p.sound = true
-            host.onMenuChanged("sound")
-            rebuild()
-        })
-        items.add(Stepper("🔉", "Ovoz balandligi", { p.soundVolume }, { p.soundVolume = it }, 10, 100, 10, "%", "sound"))
-        items.add(Toggle("📳", "Tugma tebranishi", { p.vibrate }, { p.vibrate = it }, "vibrate"))
-        items.add(Segment("💪", "Kuchi", listOf("Yengil", "Oʻrta", "Kuchli"), { p.vibrateStrength }, { true },
-            { p.vibrateStrength = it }, "vibrate"))
-
-        items.add(Header("YOZISH"))
-        items.add(Segment("🎤", "Ovozli yozish", listOf("Klaviatura", "Google"), { p.voiceMode }, { true },
-            { p.voiceMode = it }, "voice"))
-        items.add(Toggle("💡", "Soʻz takliflari", { p.suggestions }, { p.suggestions = it }, "suggest"))
-        items.add(Toggle("🧠", "Soʻzlarni oʻrganish", { p.learnWords }, { p.learnWords = it }, "suggest"))
-        items.add(Toggle("🅰️", "Avtomatik bosh harf", { p.autoCap }, { p.autoCap = it }, "typing"))
-        items.add(Toggle("⏺️", "Ikki boʻshliq = nuqta", { p.doubleSpacePeriod }, { p.doubleSpacePeriod = it }, "typing"))
-        items.add(Toggle("🧮", "Kalkulyator (5+7= → 12)", { p.calculator }, { p.calculator = it }, "calc"))
-        items.add(Segment("✏️", "Tutuq", listOf("oʻ gʻ", "o' g'"), { p.apostropheStyle }, { true },
-            { p.apostropheStyle = it }, "layout"))
-
-        items.add(Header("TILLAR"))
-        for (l in Lang.values()) {
-            items.add(Toggle(l.flag, l.title, { l in p.languages }, { on ->
-                val list = p.languages.toMutableList()
-                if (on) {
-                    if (l !in list) list.add(l)
-                } else if (list.size > 1) list.remove(l) else toast("Kamida bitta til qolishi kerak")
-                p.languages = Lang.values().filter { it in list }
-            }, "lang"))
-        }
-
         items.add(Header("BOSHQA"))
-        items.add(Action("🔄", "Yangilanish va shrift", "Ilova oynasida", host::onOpenApp))
+        items.add(Action("⚙️", "Barcha sozlamalar", "Mavzu, fon, burchaklar, tillar, yozish — MROS ilovasida", host::onOpenApp))
         layoutItems()
         invalidate()
     }

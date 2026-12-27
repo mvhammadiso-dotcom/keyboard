@@ -52,6 +52,11 @@ class Prefs(context: Context) {
         get() = b("blur", false)
         set(v) = setB("blur", v)
 
+    /** Bir martalik xabar ko'rsatildi (xabar ID si) — qayta chiqmaydi */
+    var announceSeen: String
+        get() = s("announce_seen", "")
+        set(v) = setS("announce_seen", v)
+
     /** Klaviatura yuqori burchaklari: 0 — to'g'ri, 1..6 — [Corners.LABELS] */
     var cornerStyle: Int
         get() = i("corner_style", Corners.DEFAULT).coerceIn(0, Corners.LABELS.size - 1)

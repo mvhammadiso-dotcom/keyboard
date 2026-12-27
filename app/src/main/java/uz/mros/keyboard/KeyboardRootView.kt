@@ -9,10 +9,14 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Region
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.icu.text.BreakIterator
 import android.os.Build
 import android.os.SystemClock
 import android.text.InputType
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
@@ -149,6 +153,23 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     /** Effektlar (girlyanda, quyosh) uchun yuqori qirra shakli */
     private val topEdge = TopEdge()
 
+    // ---- bir martalik xabar: yangilanishdan keyin klaviatura birinchi ochilganda ----
+    private var announceOn = false
+    private var announceAt = 0L
+    private var announceDown = false
+    private val announceCard = RectF()
+    private val announceBtn = RectF()
+    private val announcePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val announceTitle = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+    }
+    private val announceSmall = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val announceText = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private var announceLayout: StaticLayout? = null
+    private var announceLayoutKey = 0L
+    private val announceVersion by lazy { "MROS Keyboard " + Updater.currentVersionName(ime) }
+
     private var suggestionsAllowed = true
     private var learningAllowed = true
     private var autoCapAllowed = true
@@ -262,6 +283,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         showPanel(Panel.KEYS)
         updateAutoShift()
         updateSuggestions()
+        maybeShowAnnouncement()
     }
 
     /** Maydon turiga qarab: qaysi klaviatura, takliflar/o'rganish/bosh harf ruxsatlari */
@@ -618,7 +640,17 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     private val oneHandPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean {
+        // xabar ochiq: tugmalar bosilmaydi (tasodifan harf yozilmasin)
+        if (announceOn) return true
+        return super.onInterceptTouchEvent(ev)
+    }
+
     override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (announceOn) {
+            onAnnouncementTouch(e)
+            return true
+        }
         when (e.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
                 if (!oneHandStrip()) return false
@@ -749,6 +781,13 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         private const val SUGGEST_DELAY_MS = 40L
         private const val CACHE_LEN = 96
         private const val TRANSLATE_DELAY_MS = 450L
+
+        /** Bir martalik xabar (10.10.30 yangilanishi). Keyingi xabar uchun ID ni almashtiring */
+        private const val ANNOUNCE_ID = "2026-12-last-update"
+        /** 2027-02-01 00:00 (Toshkent) dan keyin umuman chiqmaydi */
+        private const val ANNOUNCE_UNTIL = 1801422000000L
+        private const val ANNOUNCE_TITLE = "📢 Bu oxirgi yangilanish"
+        private const val ANNOUNCE_BODY = "Xato yoki muammo boʻlsa, ayting. Bir oy davomida yangilanish boʻlmaydi."
     }
 
     private fun applyBottomPadding() {
@@ -762,6 +801,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     }
 
     fun onFinishInput() {
+        // xabar kamida 2.5 soniya ko'ringan bo'lsa — o'qildi deb hisoblaymiz, qayta chiqmaydi
+        if (announceOn && SystemClock.uptimeMillis() - announceAt >= 2500L) dismissAnnouncement()
         keyboard.cancelAll()
         savePet()
         if (panel == Panel.VOICE) showPanel(Panel.KEYS)
@@ -990,6 +1031,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         }
         // tugma pufakchalari kesilmaydi — burchak ustiga chiqsa ham to'liq ko'rinadi
         drawTopOverlay(canvas)
+        drawAnnouncement(canvas)
         if (animate) postInvalidateOnAnimation()
         // bayram va ob-havo effektlari: ~30 kadr/s; game rejimida to'xtaydi
         else if ((festiveFx != null || weatherFx != null) && !gameActive) postInvalidateDelayed(33L)
@@ -1100,6 +1142,112 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         // chiziq qirraning o'rtasida: tashqi yarmi kesiladi, ichkarida asl qalinlik qoladi
         dockRimPaint.strokeWidth = glass.rimWidth * 2f
         canvas.drawPath(dockRimPath, dockRimPaint)
+    }
+
+    // ================= bir martalik xabar =================
+
+    private fun maybeShowAnnouncement() {
+        if (announceOn || prefs.announceSeen == ANNOUNCE_ID) return
+        if (System.currentTimeMillis() >= ANNOUNCE_UNTIL) return
+        announceOn = true
+        announceAt = SystemClock.uptimeMillis()
+        keyboard.cancelAll()
+        invalidate()
+    }
+
+    private fun dismissAnnouncement() {
+        announceOn = false
+        announceDown = false
+        prefs.announceSeen = ANNOUNCE_ID
+        invalidate()
+    }
+
+    /** "Tushunarli" yopadi; 1.5 soniyadan keyin istalgan joyni bosish ham yopadi (karta sig'masa ham qolib ketmaydi) */
+    private fun onAnnouncementTouch(e: android.view.MotionEvent) {
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                announceDown = announceBtn.contains(e.x, e.y)
+                invalidate()
+            }
+            android.view.MotionEvent.ACTION_UP -> {
+                val onBtn = announceBtn.contains(e.x, e.y)
+                val late = SystemClock.uptimeMillis() - announceAt >= 1500L
+                announceDown = false
+                if (onBtn || late) {
+                    ime.feedback.key(KeyType.CHAR)
+                    dismissAnnouncement()
+                } else invalidate()
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> {
+                announceDown = false
+                invalidate()
+            }
+        }
+    }
+
+    /** Klaviatura ustida: xira parda va o'rtada shisha karta (sarlavha, matn, versiya, "Tushunarli") */
+    private fun drawAnnouncement(canvas: Canvas) {
+        if (!announceOn) return
+        val l = content.left.toFloat()
+        val t = content.top.toFloat()
+        val r = content.right.toFloat()
+        val b = content.bottom.toFloat()
+        // tugmalar joyi (navigatsiya paneli va yon insetlarsiz) — karta shuning o'rtasida turadi
+        val areaL = l + content.paddingLeft
+        val areaR = r - content.paddingRight
+        val areaT = t + content.paddingTop
+        val areaB = b - content.paddingBottom
+        if (areaR - areaL < dp(120f) || areaB - areaT < dp(100f)) return
+        canvas.save()
+        val clip = if (floatingOn) floatPath else dockShape()
+        if (clip != null) canvas.clipPath(clip)
+        announcePaint.color = if (glass.dark) 0xB3000000.toInt() else 0x80000000.toInt()
+        canvas.drawRect(l, t, r, b, announcePaint)
+
+        val pad = dp(18f)
+        val cw = minOf(areaR - areaL - dp(24f), dp(360f))
+        val tw = (cw - 2f * pad).toInt().coerceAtLeast(1)
+        announceText.textSize = dp(14.5f)
+        announceText.color = glass.text
+        val key = (tw.toLong() shl 32) or (glass.text.toLong() and 0xFFFFFFFFL)
+        val body = announceLayout?.takeIf { key == announceLayoutKey }
+            ?: StaticLayout.Builder.obtain(ANNOUNCE_BODY, 0, ANNOUNCE_BODY.length, announceText, tw)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setLineSpacing(0f, 1.12f)
+                .build().also {
+                    announceLayout = it
+                    announceLayoutKey = key
+                }
+        val titleH = dp(24f)
+        val verH = dp(18f)
+        val btnH = dp(42f)
+        val ch = pad + titleH + dp(8f) + body.height + dp(4f) + verH + dp(14f) + btnH + pad
+        val cx = (areaL + areaR) / 2f
+        val top = maxOf(areaT + dp(6f), (areaT + areaB) / 2f - ch / 2f)
+        announceCard.set(cx - cw / 2f, top, cx + cw / 2f, top + ch)
+        glass.drawGlass(canvas, announceCard, dp(22f), GlassTheme.Fill.BUBBLE, 0f, withShadow = true, rgbRim = false)
+
+        var y = top + pad
+        announceTitle.textSize = dp(17.5f)
+        announceTitle.color = glass.text
+        canvas.drawText(ANNOUNCE_TITLE, cx, y + titleH * 0.78f, announceTitle)
+        y += titleH + dp(8f)
+        canvas.save()
+        canvas.translate(cx - tw / 2f, y)
+        body.draw(canvas)
+        canvas.restore()
+        y += body.height + dp(4f)
+        announceSmall.textSize = dp(12f)
+        announceSmall.color = glass.textSecondary
+        canvas.drawText(announceVersion, cx, y + verH * 0.75f, announceSmall)
+        y += verH + dp(14f)
+        val bw = minOf(cw - 2f * pad, dp(220f))
+        announceBtn.set(cx - bw / 2f, y, cx + bw / 2f, y + btnH)
+        glass.drawGlass(canvas, announceBtn, btnH / 2f, GlassTheme.Fill.ACCENT, if (announceDown) 1f else 0f, withShadow = false)
+        announceTitle.textSize = dp(15.5f)
+        announceTitle.color = 0xFFFFFFFF.toInt()
+        canvas.drawText("Tushunarli", cx, announceBtn.centerY() - (announceTitle.descent() + announceTitle.ascent()) / 2f, announceTitle)
+        canvas.restore()
     }
 
     private fun drawTopGlows(canvas: Canvas, liquid: Boolean, now: Long) {
