@@ -226,8 +226,12 @@ class WeatherFx(
 
     private fun alpha(color: Int, a: Float) = (color and 0x00FFFFFF) or ((a.coerceIn(0f, 1f) * 255f).toInt() shl 24)
 
-    fun draw(c: Canvas, w: Int, h: Int, timeMs: Long) {
+    /** Yumaloq burchakli klaviaturada yuqori qirra (quyosh burchakdan ichkariroq turadi) */
+    private var edge: TopEdge? = null
+
+    fun draw(c: Canvas, w: Int, h: Int, timeMs: Long, edge: TopEdge? = null) {
         if (w <= 0 || h <= 0) return
+        this.edge = edge?.takeIf { it.active }
         if (w != shaderW) {
             shaderW = w
             val fogCol = if (dark) 0x30FFFFFF else 0x8CFFFFFF.toInt()
@@ -398,8 +402,10 @@ class WeatherFx(
 
     // ---------------- quyosh ----------------
     private fun drawSun(c: Canvas, w: Float, t: Double) {
-        val cx = w - dp(26f)
-        val cy = dp(8f)
+        // yumaloq burchakda quyosh yoydan ichkariroq — gardishi kesilib qolmaydi
+        val e = edge
+        val cx = w - maxOf(dp(26f), if (e != null) e.margin + e.rx else 0f)
+        val cy = dp(8f) + (e?.y(cx, w) ?: 0f)
         val sh = sunShader ?: return
         c.save()
         c.translate(cx, cy)

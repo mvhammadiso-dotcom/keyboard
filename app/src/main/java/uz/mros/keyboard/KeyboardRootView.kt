@@ -3,10 +3,12 @@ package uz.mros.keyboard
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Region
+import android.graphics.Shader
 import android.icu.text.BreakIterator
 import android.os.Build
 import android.os.SystemClock
@@ -129,6 +131,23 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private val floatRect = RectF()
     private val floatPath = Path()
     private val floatPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    // ---- yumaloq burchaklar (pastda turgan klaviatura) ----
+    /** [Corners] shakli: 0 — to'g'ri burchak */
+    private var cornerStyle = prefs.cornerStyle
+    private val dockPath = Path()
+    private val dockRimPath = Path()
+    private val dockRect = RectF()
+    private val dockOval = RectF()
+    private val dockRadii = FloatArray(8)
+    private var dockKey = 0L
+    private var dockRx = 0f
+    private var dockRy = 0f
+    private var dockM = 0f
+    private val dockRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private var dockRimKey = 0L
+    /** Effektlar (girlyanda, quyosh) uchun yuqori qirra shakli */
+    private val topEdge = TopEdge()
 
     private var suggestionsAllowed = true
     private var learningAllowed = true
@@ -539,7 +558,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     /** Klaviatura (va tahrirlash paneli) torayib bir chetga suriladi; bo'sh tomonda ikki tugma */
     private fun updateOneHandMargins(totalW: Int) {
         val mode = oneHandMode
-        val inner = totalW - sysInsets[0] - sysInsets[1]
+        val inner = totalW - sysInsets[0] - sysInsets[1] - 2 * cardMargin()
         val free = if (mode == 0 || inner <= 0) 0 else (inner * (100 - prefs.oneHandWidth.coerceIn(60, 95)) / 100f).toInt()
         for (v in arrayOf<View>(keyboard, editPanel)) {
             val lp = v.layoutParams as? LinearLayout.LayoutParams ?: continue
@@ -634,6 +653,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     /** Suzuvchi klaviatura foni: yumaloq burchakli "shisha" plastinka, ostida yumshoq soya */
     private fun drawFloatingBackground(canvas: Canvas, liquid: Boolean, now: Long): Boolean {
         val r = dp(18f)
+        topEdge.set(r, r, 0f)
         floatRect.set(content.left.toFloat(), content.top.toFloat(), content.right.toFloat(), content.bottom.toFloat())
         // soya
         floatPaint.style = Paint.Style.FILL
@@ -737,7 +757,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             return
         }
         val extra = dp(prefs.bottomOffset.coerceIn(0, 60).toFloat() * (if (isLandscape()) 0.5f else 1f)).toInt()
-        content.setPadding(sysInsets[0], 0, sysInsets[1], sysInsets[2] + extra)
+        val side = cardMargin()
+        content.setPadding(sysInsets[0] + side, 0, sysInsets[1] + side, sysInsets[2] + extra)
     }
 
     fun onFinishInput() {
@@ -862,14 +883,22 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val preset = effectivePreset()
         val rgb = prefs.rgbKeys
         val rgbMode = prefs.rgbMode
-        val key = "$dark|${prefs.blur}|$bgStamp|$bgBlur|$bgDim|$floatingOn|${preset?.id}|$rgb|$rgbMode|${prefs.clearBg}|${prefs.clearBgVeil}"
+        cornerStyle = prefs.cornerStyle
+        val key = "$dark|${prefs.blur}|$bgStamp|$bgBlur|$bgDim|$floatingOn|${preset?.id}|$rgb|$rgbMode|${prefs.clearBg}|${prefs.clearBgVeil}|$cornerStyle"
         if (!force && key == appliedThemeKey) return
         appliedThemeKey = key
         glass = GlassTheme(dark, density, photo = bgStamp != 0L, preset = preset, rgb = rgb,
             rgbSpan = resources.displayMetrics.widthPixels.toFloat(), rgbMode = rgbMode, festive = festiveId)
         festiveFx = festiveId?.let { if (festiveFx?.kind == it) festiveFx else FestiveFx(it, density) }
         updateWeatherFx()
-        blurActive = ime.applyWindowStyle(glass, prefs.blur && !floatingOn, floatingOn, clear = prefs.clearBg, veil = prefs.clearBgVeil)
+        // blur yoqilsa, uning maydoni ham klaviatura burchagidek yumaloq bo'ladi (Android faqat doira radiusni qo'llaydi)
+        val blurCorner = if (floatingOn) 0f else dp(Corners.spec(cornerStyle, blur = true)[0])
+        blurActive = ime.applyWindowStyle(glass, prefs.blur && !floatingOn, floatingOn, clear = prefs.clearBg, veil = prefs.clearBgVeil,
+            corner = blurCorner, card = !floatingOn && Corners.isCard(cornerStyle, blur = false))
+        dockKey = 0L
+        dockRimKey = 0L
+        // kartochka shaklida yonlarida bo'shliq bor (blur ishlasa — yo'q)
+        applyBottomPadding()
         // "orqa fonni olish" blur ishlamaydigan telefonda ham ishlaydi: shaffof oyna + yengil parda
         clearActive = prefs.clearBg
         clearVeil = prefs.clearBgVeil
@@ -944,9 +973,23 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         lastBgFrame = 0L
         if (floatingOn) {
             animate = drawFloatingBackground(canvas, liquid, now)
-        } else drawDockedBackground(canvas, liquid, now).also { animate = it }
-        super.dispatchDraw(canvas)
-        drawTopLayer(canvas, liquid, now)
+            super.dispatchDraw(canvas)
+            drawTopGlows(canvas, liquid, now)
+        } else {
+            // yumaloq burchak: fon, panellar va nurlar burchakdan tashqariga chiqmaydi (u yerda ilova ko'rinadi)
+            val shape = dockShape()
+            if (shape != null) topEdge.set(dockRx, dockRy, dockM) else topEdge.clear()
+            if (shape != null) {
+                canvas.save()
+                canvas.clipPath(shape)
+            }
+            animate = drawDockedBackground(canvas, liquid, now, shape != null)
+            super.dispatchDraw(canvas)
+            drawTopGlows(canvas, liquid, now)
+            if (shape != null) canvas.restore()
+        }
+        // tugma pufakchalari kesilmaydi — burchak ustiga chiqsa ham to'liq ko'rinadi
+        drawTopOverlay(canvas)
         if (animate) postInvalidateOnAnimation()
         // bayram va ob-havo effektlari: ~30 kadr/s; game rejimida to'xtaydi
         else if ((festiveFx != null || weatherFx != null) && !gameActive) postInvalidateDelayed(33L)
@@ -961,17 +1004,18 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         if (fx == null && wx == null) return
         if (!gameActive) festiveFrozen = now
         // yomg'ir, qor, tuman, momaqaldiroq — bayram effektidan ustun; ochiq havo va bulut — bayram bo'lsa bayram
-        if (wx != null && (wx.strong || fx == null)) wx.draw(canvas, w, h, festiveFrozen)
-        else fx?.draw(canvas, w, h, festiveFrozen)
+        if (wx != null && (wx.strong || fx == null)) wx.draw(canvas, w, h, festiveFrozen, topEdge)
+        else fx?.draw(canvas, w, h, festiveFrozen, topEdge)
     }
 
-    private fun drawDockedBackground(canvas: Canvas, liquid: Boolean, now: Long): Boolean {
+    private fun drawDockedBackground(canvas: Canvas, liquid: Boolean, now: Long, rounded: Boolean): Boolean {
         var animate = false
         if (clearActive) {
             // orqa fon olingan — ilova ko'rinadi, faqat yengil parda (blur bo'lsa, pardani oyna o'zi beradi)
             if (!blurActive) drawVeil(canvas, width.toFloat(), height.toFloat())
         } else {
-            glass.drawBackground(canvas, width, height, blurActive, phase)
+            glass.drawBackground(canvas, width, height, blurActive, phase, rim = !rounded)
+            if (rounded) drawDockRim(canvas)
             // xiralashtirish yoqilgan va ishlayapti — fon rasmi uni to'sib qo'ymasin
             if (bgStamp != 0L && !blurActive) {
                 val bmp = KeyboardBackground.cachedOrLoad(ime, bgStamp, bgBlur) { invalidate() }
@@ -996,7 +1040,69 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         return animate
     }
 
-    private fun drawTopLayer(canvas: Canvas, liquid: Boolean, now: Long) {
+    // ================= yumaloq burchaklar =================
+
+    /** [rx, ry, yon bo'shliq] dp; null — to'g'ri burchak yoki suzuvchi klaviatura */
+    private fun cornerSpec(): FloatArray? {
+        if (floatingOn || cornerStyle <= 0) return null
+        return Corners.spec(cornerStyle, blurActive)
+    }
+
+    /** Kartochka shaklida yon tomonlardagi bo'shliq, px */
+    private fun cardMargin(): Int {
+        val sp = cornerSpec() ?: return 0
+        return dp(sp[2]).roundToInt()
+    }
+
+    /** Pastki klaviatura shakli: yuqori burchaklari yumaloq (kartochkada pastkilari ham). null — to'g'ri to'rtburchak */
+    private fun dockShape(): Path? {
+        val sp = cornerSpec() ?: return null
+        val w = width
+        val h = height
+        if (w <= 0 || h <= 0) return null
+        val key = ((w.toLong() and 0xFFFF) shl 32) or ((h.toLong() and 0xFFFF) shl 16) or
+            (cornerStyle.toLong() shl 1) or (if (blurActive) 1L else 0L)
+        if (key != dockKey) {
+            dockKey = key
+            val m = cardMargin().toFloat()
+            val right = w - m
+            val rx = minOf(dp(sp[0]), (right - m) / 2f)
+            val ry = minOf(dp(sp[1]), h / 2f)
+            dockRx = rx
+            dockRy = ry
+            dockM = m
+            val b = if (Corners.roundBottom(cornerStyle, blurActive)) 1f else 0f
+            dockRadii[0] = rx; dockRadii[1] = ry; dockRadii[2] = rx; dockRadii[3] = ry
+            dockRadii[4] = rx * b; dockRadii[5] = ry * b; dockRadii[6] = rx * b; dockRadii[7] = ry * b
+            dockRect.set(m, 0f, right, h.toFloat())
+            dockPath.reset()
+            dockPath.addRoundRect(dockRect, dockRadii, Path.Direction.CW)
+            // shisha qirrasi: chap burchak yoyi → tepa → o'ng burchak yoyi
+            dockRimPath.reset()
+            dockRimPath.moveTo(m, ry)
+            dockOval.set(m, 0f, m + 2f * rx, 2f * ry)
+            dockRimPath.arcTo(dockOval, 180f, 90f, false)
+            dockRimPath.lineTo(right - rx, 0f)
+            dockOval.set(right - 2f * rx, 0f, right, 2f * ry)
+            dockRimPath.arcTo(dockOval, 270f, 90f, false)
+        }
+        return dockPath
+    }
+
+    /** Yaltiroq qirra burchak bo'ylab egiladi va pastga tushgan sari so'nadi (yorug'lik tepadan tushgandek) */
+    private fun drawDockRim(canvas: Canvas) {
+        val col = glass.rimColor
+        val key = (dockRy.toBits().toLong() shl 32) or (col.toLong() and 0xFFFFFFFFL)
+        if (key != dockRimKey || dockRimPaint.shader == null) {
+            dockRimKey = key
+            dockRimPaint.shader = LinearGradient(0f, 0f, 0f, maxOf(1f, dockRy), col, col and 0x00FFFFFF, Shader.TileMode.CLAMP)
+        }
+        // chiziq qirraning o'rtasida: tashqi yarmi kesiladi, ichkarida asl qalinlik qoladi
+        dockRimPaint.strokeWidth = glass.rimWidth * 2f
+        canvas.drawPath(dockRimPath, dockRimPaint)
+    }
+
+    private fun drawTopGlows(canvas: Canvas, liquid: Boolean, now: Long) {
         // yorug'lik shisha orqali o'tganday — tugmalar ustida ham yengil rangli nur
         if (liquid && glows.isNotEmpty()) {
             if (floatingOn) {
@@ -1010,6 +1116,9 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             }
             if (floatingOn) canvas.restore()
         }
+    }
+
+    private fun drawTopOverlay(canvas: Canvas) {
         drawOneHandStrip(canvas)
         if (keyboard.visibility == View.VISIBLE) {
             canvas.save()

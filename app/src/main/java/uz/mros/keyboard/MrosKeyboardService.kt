@@ -3,6 +3,7 @@ package uz.mros.keyboard
 import android.content.ClipboardManager
 import android.content.pm.ApplicationInfo
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.view.View
@@ -152,7 +153,14 @@ class MrosKeyboardService : InputMethodService() {
      * @param clear orqa fon olingan (shaffof shisha)
      * @param veil shaffof fondagi parda, %; xiralashtirish ishlasa — uning bo'yog'i shu darajada
      */
-    fun applyWindowStyle(g: GlassTheme, wantBlur: Boolean, floating: Boolean = false, clear: Boolean = false, veil: Int = 40): Boolean {
+    /**
+     * [corner] — blur maydonining burchak radiusi (px; 0 — to'g'ri). Android blur'ni oyna fonining
+     * burchagiga moslab yumaloqlaydi, faqat bir xil doira radius bo'lsa. [card] — kartochka: yonlari shaffof.
+     */
+    fun applyWindowStyle(
+        g: GlassTheme, wantBlur: Boolean, floating: Boolean = false, clear: Boolean = false, veil: Int = 40,
+        corner: Float = 0f, card: Boolean = false,
+    ): Boolean {
         val w = window?.window ?: return false
         var blur = false
         if (wantBlur && Build.VERSION.SDK_INT >= 31) {
@@ -163,7 +171,11 @@ class MrosKeyboardService : InputMethodService() {
             if (blur) {
                 // bo'yoq juda quyuq bo'lsa (avval 90%), xiralashgan orqa fon deyarli ko'rinmasdi
                 val a = if (clear) veil.coerceIn(0, 90) * 255 / 100 else 0xB3
-                w.setBackgroundDrawable(ColorDrawable((g.blurTint and 0x00FFFFFF) or (a shl 24)))
+                val tint = (g.blurTint and 0x00FFFFFF) or (a shl 24)
+                w.setBackgroundDrawable(
+                    if (corner > 0f) GradientDrawable().apply { setColor(tint); cornerRadius = corner }
+                    else ColorDrawable(tint)
+                )
                 if (Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius((40 * resources.displayMetrics.density).toInt())
                 blurWasOn = true
             } else {
@@ -175,9 +187,9 @@ class MrosKeyboardService : InputMethodService() {
             // suzuvchi klaviaturada oyna butunlay shaffof — ostidagi ilova ko'rinib turadi
             @Suppress("DEPRECATION")
             w.navigationBarColor = when {
-                // suzuvchi / xiralashgan / orqa fon olingan: navigatsiya paneli osti ham klaviatura bilan bir xil ko'rinsin
+                // suzuvchi / xiralashgan / orqa fon olingan / kartochka: navigatsiya paneli osti ham klaviatura bilan bir xil koʻrinsin
                 // (oyna foni yoki klaviaturaning o'zi u yerni ham qoplaydi)
-                floating || blur || clear -> 0
+                floating || blur || clear || card -> 0
                 else -> g.bgBottom
             }
             if (Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false

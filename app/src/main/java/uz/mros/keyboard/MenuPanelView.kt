@@ -153,6 +153,11 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
         if (p.themePreset.isEmpty()) {
             items.add(Segment("🎨", "Mavzu", listOf("Tizim", "Oq", "Qora"), { p.theme }, { true }, { p.theme = it }, "theme"))
         }
+        items.add(Action("🔳", "Burchaklar", Corners.label(p.cornerStyle) + "  ·  bosing — keyingisi") {
+            p.cornerStyle = (p.cornerStyle + 1) % Corners.LABELS.size
+            host.onMenuChanged("theme")
+            rebuild()
+        })
         items.add(Action("🔤", "Chiroyli shrift", FancyText.apply(p.fancyStyle, FancyText.nameOf(p.fancyStyle)) + "  ·  bosing — keyingisi") {
             p.fancyStyle = (p.fancyStyle + 1) % FancyText.styles.size
             host.onMenuChanged("fancy")

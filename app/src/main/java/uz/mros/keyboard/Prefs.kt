@@ -52,6 +52,11 @@ class Prefs(context: Context) {
         get() = b("blur", false)
         set(v) = setB("blur", v)
 
+    /** Klaviatura yuqori burchaklari: 0 — to'g'ri, 1..6 — [Corners.LABELS] */
+    var cornerStyle: Int
+        get() = i("corner_style", Corners.DEFAULT).coerceIn(0, Corners.LABELS.size - 1)
+        set(v) = setI("corner_style", v)
+
     /** Orqa fon olingan: klaviatura shaffof shisha — orqasidagi ilova ko'rinadi */
     var clearBg: Boolean
         get() = b("clear_bg", false)

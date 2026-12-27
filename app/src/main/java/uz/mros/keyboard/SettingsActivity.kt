@@ -384,6 +384,21 @@ class SettingsActivity : Activity() {
             prefs.setAllTones(it)
         }
         separator(look)
+        val cornerRow = row(look, tile(cBlue) { c, x, y, sz, pt ->
+            // yumaloq burchak belgisi: ╭
+            val r = sz * 0.34f
+            pt.style = Paint.Style.STROKE
+            pt.strokeWidth = sz * 0.13f
+            pt.strokeCap = Paint.Cap.ROUND
+            val path = android.graphics.Path()
+            path.moveTo(x - r, y + r)
+            path.arcTo(android.graphics.RectF(x - r, y - r, x + r, y + r), 180f, 90f, false)
+            path.lineTo(x + r, y - r)
+            c.drawPath(path, pt)
+            pt.style = Paint.Style.FILL
+        }, "Klaviatura burchaklari", Corners.label(prefs.cornerStyle), chevron())
+        cornerRow.setOnClickListener { pickCorner(subtitleOf(cornerRow)) }
+        separator(look)
         switchRow(look, gi(R.drawable.gi_frost_keyboard), "Orqa fonni olish (shaffof shisha)",
             "Klaviatura orqasidagi ilova koʻrinadi. Oʻchirsangiz — fon rangi qaytadi. ☰ menyuda ham bor", prefs.clearBg) {
             prefs.clearBg = it
@@ -1110,6 +1125,17 @@ class SettingsActivity : Activity() {
 
     private fun voiceLangText(): String =
         if (prefs.voiceLang == "auto" || prefs.voiceLang.isBlank()) "Avto — klaviatura tiliga qarab" else VoiceInput.nameOf(prefs.voiceLang)
+
+    private fun pickCorner(sub: TextView?) {
+        dialog().setTitle("Klaviatura burchaklari")
+            .setSingleChoiceItems(Corners.LABELS.toTypedArray(), prefs.cornerStyle) { d, i ->
+                prefs.cornerStyle = i
+                sub?.text = Corners.label(i)
+                d.dismiss()
+            }
+            .setNegativeButton("Bekor", null)
+            .show()
+    }
 
     private fun pickVoiceLang(sub: TextView?) {
         val opts = listOf("auto" to "Avto (klaviatura tiliga qarab)") + VoiceInput.choices
@@ -2012,7 +2038,8 @@ class SettingsActivity : Activity() {
         private const val REQ_GALLERY = 78
         /** Klaviaturadan: mikrofon ruxsatini so'rash */
         const val OPEN_MIC = "mic"
-        private const val WHATS_NEW = "• Yangilanishlar: oxirgi versiya har doim koʻrsatiladi, GitHub cheklovi xatosi tuzatildi\n" +
+        private const val WHATS_NEW = "• Klaviatura burchaklari yumaloq — 7 xil shakl (Sozlamalar → Koʻrinish yoki ☰ menyu)\n" +
+            "• Yangilanishlar: oxirgi versiya har doim koʻrsatiladi, GitHub cheklovi xatosi tuzatildi\n" +
             "• Orqa fonni olish: klaviatura shaffof shisha — orqasidagi ilova koʻrinadi (☰ menyu)\n" +
             "• WMS rejimi: faqat KATTA harflar — hamma joyda yoki bitta ilovada\n" +
             "• Orqa fonni xiralashtirish endi aniq koʻrinadi (telefon qoʻllasa)\n" +

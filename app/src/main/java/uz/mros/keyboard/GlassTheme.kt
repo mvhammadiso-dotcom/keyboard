@@ -340,7 +340,8 @@ class GlassTheme(
     private var blobSpecs = FloatArray(9)
 
     /** phase: 0..1 sekin harakat (dog'lar suzib yuradi) */
-    fun drawBackground(c: Canvas, w: Int, h: Int, translucent: Boolean, phase: Float) {
+    /** [rim] = false — yuqori qirrani chaqiruvchi o'zi chizadi (yumaloq burchak bo'ylab) */
+    fun drawBackground(c: Canvas, w: Int, h: Int, translucent: Boolean, phase: Float, rim: Boolean = true) {
         if (w <= 0 || h <= 0) return
         val fw = w.toFloat()
         val fh = h.toFloat()
@@ -378,9 +379,14 @@ class GlassTheme(
             glowPaint.shader = null
         }
         // yuqori yaltiroq chiziq (shisha qirrasi)
-        bgPaint.color = if (dark) 0x1FFFFFFF else 0x14000000
-        c.drawRect(0f, 0f, fw, maxOf(1f, density * 0.9f), bgPaint)
+        if (!rim) return
+        bgPaint.color = rimColor
+        c.drawRect(0f, 0f, fw, rimWidth, bgPaint)
     }
+
+    /** Shisha qirrasi (klaviatura tepasidagi ingichka yaltiroq chiziq) */
+    val rimColor: Int get() = if (dark) 0x1FFFFFFF else 0x14000000
+    val rimWidth: Float get() = maxOf(1f, density * 0.9f)
 
     // Yorug'lik/to'lqin gradientlari bir marta yaratiladi (radius = U), keyin matritsa bilan
     // joyiga suriladi va kattalashtiriladi — har kadrda yangi obyekt yaratilmaydi (GC to'xtashlari yo'q).

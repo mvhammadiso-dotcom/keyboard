@@ -137,8 +137,12 @@ class FestiveFx(val kind: String, private val density: Float) {
     private fun alpha(color: Int, a: Float) = (color and 0x00FFFFFF) or ((a.coerceIn(0f, 1f) * 255f).toInt() shl 24)
 
     /** [w]x[h] — klaviatura foni o'lchami (0,0 — chap yuqori burchak) */
-    fun draw(c: Canvas, w: Int, h: Int, timeMs: Long) {
+    /** Yumaloq burchakli klaviaturada yuqori qirra (girlyanda shu bo'ylab osiladi); null — to'g'ri qirra */
+    private var edge: TopEdge? = null
+
+    fun draw(c: Canvas, w: Int, h: Int, timeMs: Long, edge: TopEdge? = null) {
         if (w <= 0 || h <= 0) return
+        this.edge = edge?.takeIf { it.active }
         if (w != cacheW || h != cacheH) {
             cacheW = w
             cacheH = h
@@ -194,11 +198,23 @@ class FestiveFx(val kind: String, private val density: Float) {
         line.strokeWidth = dp(1f)
         line.color = 0x8C2E4A3A.toInt()
         path.reset()
+        val e = edge
         var x = 0f
-        path.moveTo(0f, dp(2f))
-        while (x < w) {
-            path.quadTo(x + seg / 2f, dp(2f) + sag * 2f, x + seg, dp(2f))
-            x += seg
+        if (e == null) {
+            path.moveTo(0f, dp(2f))
+            while (x < w) {
+                path.quadTo(x + seg / 2f, dp(2f) + sag * 2f, x + seg, dp(2f))
+                x += seg
+            }
+        } else {
+            // yumaloq burchak: sim qirra bo'ylab egilib tushadi (aks holda yoy uni kesib qo'yardi)
+            val step = dp(3f)
+            path.moveTo(0f, dp(2f) + e.y(0f, w))
+            while (x < w) {
+                x = minOf(x + step, w)
+                val f = (x % seg) / seg
+                path.lineTo(x, dp(2f) + sag * 4f * f * (1f - f) + e.y(x, w))
+            }
         }
         c.drawPath(path, line)
         val gap = dp(23f)
@@ -206,7 +222,7 @@ class FestiveFx(val kind: String, private val density: Float) {
         var bx = gap / 2f
         while (bx < w) {
             val frac = (bx % seg) / seg
-            val by = dp(2f) + sag * 2f * frac * (1f - frac) * 2f + dp(3.2f)
+            val by = dp(2f) + sag * 2f * frac * (1f - frac) * 2f + dp(3.2f) + (e?.y(bx, w) ?: 0f)
             val tw = (0.5 + 0.5 * sin(t * 2.0 * PI / 1.4 + i * 1.7)).toFloat()
             val level = 0.3f + 0.7f * tw * tw
             val col = Festive.GARLAND[i % Festive.GARLAND.size]
