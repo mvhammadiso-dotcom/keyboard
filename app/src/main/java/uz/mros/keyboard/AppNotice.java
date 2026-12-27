@@ -59,6 +59,29 @@ public final class AppNotice {
         return !SPLIT || on17() ? name : OLD + " (" + build + ")";
     }
 
+    /** Shu versiya va Android 17 holati uchun belgi. */
+    static String key(Context c) {
+        PackageInfo pi = info(c);
+        return pi == null ? "" : pi.versionName + (on17() ? "+17" : "");
+    }
+
+    /** Xabar ko'rilganmi yoki ilova yangi o'rnatilganmi (klaviatura ichidagi xabar uchun). */
+    static boolean done(Context c) {
+        try {
+            PackageInfo pi = info(c);
+            String seen = c.getSharedPreferences("app_notice", Context.MODE_PRIVATE).getString("seen", null);
+            return pi == null || key(c).equals(seen) || (seen == null && pi.firstInstallTime == pi.lastUpdateTime);
+        } catch (RuntimeException e) {
+            return true; // telefon hali qulfdan ochilmagan
+        }
+    }
+
+    static void markSeen(Context c) {
+        try {
+            c.getSharedPreferences("app_notice", Context.MODE_PRIVATE).edit().putString("seen", key(c)).apply();
+        } catch (RuntimeException ignored) { }
+    }
+
     private static String mine(PackageInfo pi) {
         long code = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
         return shown(pi.versionName, code % 10_000);
@@ -70,7 +93,7 @@ public final class AppNotice {
         PackageInfo pi = info(a);
         if (pi == null || pi.versionName == null) return false;
         // Android 17 ga o'tilganda ham bir marta chiqadi
-        String now = pi.versionName + (on17() ? "+17" : "");
+        String now = key(a);
         String seen = sp.getString("seen", null);
         if (now.equals(seen)) return false;
         sp.edit().putString("seen", now).apply();

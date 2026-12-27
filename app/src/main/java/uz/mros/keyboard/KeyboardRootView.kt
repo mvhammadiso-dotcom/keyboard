@@ -168,6 +168,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private val announceText = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private var announceLayout: StaticLayout? = null
     private var announceLayoutKey = 0L
+    /** Har yangilanishda va telefon Android 17 ga oʻtganda bir marta */
+    private val announceId by lazy { AppNotice.key(ime) }
     private val announceVersion by lazy { "MROS Keyboard " + Updater.currentVersionName(ime) }
 
     private var suggestionsAllowed = true
@@ -782,12 +784,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         private const val CACHE_LEN = 96
         private const val TRANSLATE_DELAY_MS = 450L
 
-        /** Bir martalik xabar (10.10.30 yangilanishi). Keyingi xabar uchun ID ni almashtiring */
-        private const val ANNOUNCE_ID = "2026-12-last-update"
-        /** 2027-02-01 00:00 (Toshkent) dan keyin umuman chiqmaydi */
-        private const val ANNOUNCE_UNTIL = 1801422000000L
-        private const val ANNOUNCE_TITLE = "📢 Bu oxirgi yangilanish"
-        private const val ANNOUNCE_BODY = "Xato yoki muammo boʻlsa, ayting. Bir oy davomida yangilanish boʻlmaydi."
+        private const val ANNOUNCE_TITLE = "Android 17 uchun yangilanish"
+        private const val ANNOUNCE_BODY = "Kamchilik topsangiz, MROS Keyboard sozlamalaridagi “Kamchilik yozish”dan yuboring."
     }
 
     private fun applyBottomPadding() {
@@ -1147,8 +1145,9 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     // ================= bir martalik xabar =================
 
     private fun maybeShowAnnouncement() {
-        if (announceOn || prefs.announceSeen == ANNOUNCE_ID) return
-        if (System.currentTimeMillis() >= ANNOUNCE_UNTIL) return
+        if (announceOn || prefs.announceSeen == announceId) return
+        // yangi o'rnatilgan yoki xabar sozlamalarda ko'rilgan bo'lsa — chiqmaydi
+        if (AppNotice.done(ime)) { prefs.announceSeen = announceId; return }
         announceOn = true
         announceAt = SystemClock.uptimeMillis()
         keyboard.cancelAll()
@@ -1158,7 +1157,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private fun dismissAnnouncement() {
         announceOn = false
         announceDown = false
-        prefs.announceSeen = ANNOUNCE_ID
+        prefs.announceSeen = announceId
+        AppNotice.markSeen(ime)
         invalidate()
     }
 
