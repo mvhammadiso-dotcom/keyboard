@@ -2,22 +2,29 @@ import time
 from telefon import *
 
 IME = 'uz.mros.keyboard/.MrosKeyboardService'
+SET = 'uz.mros.keyboard/.SettingsActivity'
 begin('uz.mros.keyboard', 'ilova.apk')
 print(sh('ime', 'enable', IME), sh('ime', 'set', IME))
-start('uz.mros.keyboard/.SettingsActivity', wait=6)
-tap('Tushunarli', wait=2, tries=2)
-shot('01-sozlamalar')
-sh('am', 'start', '-n', 'com.android.settings/.Settings')
-time.sleep(4)
-tap('Search Settings', 'Search settings', 'Search', wait=5)
-sh('input', 'text', 'Salom')
-time.sleep(2)
-shot('02-klaviatura')
-tap('😊', 'Emoji', tries=1, wait=3)
-shot('03-emoji')
-dark(True)
-start('uz.mros.keyboard/.SettingsActivity', wait=4)
-shot('04-qora-rejim')
+
+
+def yozish(name):
+    """"Sinab ko'ring" maydonida klaviaturaning o'zi ko'rinadi."""
+    scroll_to('Shu yerga yozib', n=45)
+    tap('Shu yerga yozib', wait=4, must=True)
+    shot(name)
+
+
+start(SET, wait=6)
+tap('Tushunarli', wait=2, must=True)
+shot('02-sozlamalar')
 if scroll_to('Kamchilik yozish'):
     tap('Kamchilik yozish', wait=3)
     shot('05-kamchilik-yozish')
+    tap('Bekor qilish', wait=2)
+yozish('01-klaviatura')
+dark(True)
+sh('am', 'force-stop', PKG)
+print(sh('ime', 'enable', IME), sh('ime', 'set', IME))
+start(SET, wait=6)
+shot('04-qora-sozlamalar')
+yozish('03-qora-klaviatura')

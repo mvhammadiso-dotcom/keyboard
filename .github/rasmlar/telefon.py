@@ -39,7 +39,7 @@ def nodes():
 def find(*texts):
     """Matni (yoki tavsifi) shu so'zlardan biriga teng, bo'lmasa shundan boshlangan element markazi."""
     ns = [(n, [n.get('text') or '', n.get('content-desc') or '']) for n in nodes()]
-    for test in (lambda v, t: v == t, lambda v, t: v.startswith(t)):
+    for test in (lambda v, t: v.lower() == t.lower(), lambda v, t: v.lower().startswith(t.lower())):
         for t in texts:
             for n, vs in ns:
                 if any(test(v, t) for v in vs):
@@ -121,6 +121,20 @@ def start(activity=None, wait=6):
     time.sleep(wait)
 
 
+def put(local, path):
+    """Namuna faylni ilova papkasiga qo'yadi (egasi va SELinux belgisi ilovaniki bo'lib)."""
+    d = os.path.dirname(path)
+    base = '/data/data/' + PKG
+    own = sh('stat', '-c', '%u:%g', base).split()[0]
+    ctx = sh('stat', '-c', '%C', base).split()[0]
+    sh('mkdir', '-p', d)
+    adb('push', local, path, check=True)
+    for p in (d, path):
+        sh('chown', own, p)
+        sh('chcon', ctx, p)
+    print(sh('ls', '-laZ', d))
+
+
 def status_bar():
     sh('settings', 'put', 'global', 'sysui_demo_allowed', '1')
     d = ['am', 'broadcast', '-a', 'com.android.systemui.demo', '-e', 'command']
@@ -150,6 +164,8 @@ def begin(pkg, apk, perms=()):
         sh('pm', 'grant', pkg, p)
     sh('cmd', 'locale', 'set-app-locales', pkg, '--locales', 'uz-UZ')
     sh('settings', 'put', 'global', 'heads_up_notifications_enabled', '0')
+    sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
+    sh('dumpsys', 'deviceidle', 'whitelist', '+' + pkg)
     adb('logcat', '-b', 'crash', '-c')
     dark(False)
     status_bar()
