@@ -49,11 +49,11 @@ def find(*texts):
     return None
 
 
-def tap(*texts, wait=2, tries=3, must=False):
+def tap(*texts, wait=2, tries=3, must=False, hold=0):
     for i in range(tries):
         p = find(*texts)
         if p:
-            sh('input', 'tap', *p)
+            sh('input', 'swipe', *p, *p, hold) if hold else sh('input', 'tap', *p)
             time.sleep(wait)
             return True
         time.sleep(1.5)
@@ -98,7 +98,29 @@ def dark(on):
     time.sleep(3)
 
 
+def small():
+    import io
+    from PIL import Image
+    im = Image.open(io.BytesIO(adb('exec-out', 'screencap', '-p', binary=True))).convert('L')
+    return list(im.crop((0, int(H * .06), W, int(H * .97))).resize((54, 110)).getdata())
+
+
+def settle(limit=60):
+    """Sekin mashinada: ekran bo'sh bo'lmay, ikki marta ketma-ket bir xil chiqquncha kutadi."""
+    end, old = time.time() + limit, None
+    while time.time() < end:
+        new = small()
+        empty = sum(abs(x - new[0]) > 12 for x in new) < 40
+        if old and not empty and sum(abs(a - b) for a, b in zip(old, new)) / len(new) < .6:
+            return
+        old = new
+        time.sleep(2)
+    print('ekran tinchimadi')
+
+
 def shot(name):
+    if name != 'xato':
+        settle()
     if name != 'xato' and PKG and not sh('pidof', PKG):
         crash()
     if "isn't responding" in sh('dumpsys', 'window', 'windows') or 'Application Not Responding' in sh('dumpsys', 'window', 'windows'):
