@@ -27,6 +27,7 @@ def insert(uri, **vals):
 
 def nodes():
     for _ in range(4):
+        sh('rm', '-f', '/sdcard/w.xml')  # eski ekran o'qilib qolmasin
         sh('uiautomator', 'dump', '/sdcard/w.xml')
         x = adb('exec-out', 'cat', '/sdcard/w.xml', binary=True)
         try:
@@ -118,8 +119,18 @@ def settle(limit=60):
     print('ekran tinchimadi')
 
 
+def close_anr():
+    for _ in range(6):
+        w = sh('dumpsys', 'window', 'windows')
+        if "isn't responding" not in w and 'Application Not Responding' not in w:
+            return
+        print('tizim oynasi yopildi')
+        tap('Wait', tries=1, wait=8)
+
+
 def shot(name):
     if name != 'xato':
+        close_anr()
         settle()
     if name != 'xato' and PKG and not sh('pidof', PKG):
         crash()
