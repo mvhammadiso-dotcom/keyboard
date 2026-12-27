@@ -61,10 +61,14 @@ jobs:
             [ "$i" = 150 ] && { echo "::error::Emulator yonmadi"; tail -60 /tmp/emu.log; exit 1; }
             sleep 3
           done
-          sleep 20; adb shell input keyevent 82; adb shell svc power stayon true
+          # tizim yuklanib bo'lguncha kutiladi (yuk kamayishi)
+          for i in $(seq 1 30); do [ "$(adb shell cat /proc/loadavg | cut -d. -f1)" -lt 6 ] && break; sleep 5; done
+          sleep 15; adb shell input keyevent 82; adb shell svc power stayon true
 
       - name: Rasmga olish
-        run: python3 .github/rasmlar/sahna.py
+        run: |
+          pip install --quiet --break-system-packages pillow
+          python3 -u .github/rasmlar/sahna.py
 
       - name: Xato bo'lsa — oxirgi ekran
         if: failure()
