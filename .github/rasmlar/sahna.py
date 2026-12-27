@@ -3,7 +3,7 @@ from telefon import *
 
 IME = 'uz.mros.keyboard/.MrosKeyboardService'
 SET = 'uz.mros.keyboard/.SettingsActivity'
-begin('uz.mros.keyboard', 'ilova.apk')
+PKG = begin('uz.mros.keyboard', 'ilova.apk')
 print(sh('ime', 'enable', IME), sh('ime', 'set', IME))
 
 

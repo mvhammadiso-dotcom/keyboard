@@ -192,6 +192,7 @@ def begin(pkg, apk, perms=()):
     adb('logcat', '-b', 'crash', '-c')
     dark(False)
     status_bar()
+    return pkg
 
 
 PKG, W, H = '', 0, 0

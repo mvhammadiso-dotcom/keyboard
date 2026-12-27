@@ -38,6 +38,8 @@ jobs:
 
       - name: Emulator (Android 17)
         run: |
+          # emulatorga joy: vaqtinchalik mashinadagi keraksiz paketlar va yig'ish qoldiqlari
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift "$ANDROID_HOME/ndk" app/build ~/.gradle
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
@@ -50,8 +52,6 @@ jobs:
           AVD="$ANDROID_AVD_HOME/a17.avd/config.ini"
           sed -i '/^hw.ramSize/d;/^hw.keyboard=/d;/^disk.dataPartition.size/d' "$AVD"
           printf 'hw.ramSize=4096\nhw.keyboard=yes\ndisk.dataPartition.size=4G\n' >> "$AVD"
-          # emulatorga joy: vaqtinchalik mashinadagi keraksiz paketlar
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
           df -h ~ | tail -1; ls -l /dev/kvm
           nohup emulator -avd a17 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
           EMU=$!
