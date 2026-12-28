@@ -1,0 +1,362 @@
+--------- beginning of main
+12-28 15:21:43.249  3529  3529 I libprocessgroup: Created cgroup /sys/fs/cgroup/apps/uid_10234
+12-28 15:21:43.250  3529  3529 I libprocessgroup: Created cgroup /sys/fs/cgroup/apps/uid_10234/pid_3529
+12-28 15:21:43.254  3529  3529 I Zygote  : Process 3529 created for uz.mros.keyboard
+12-28 15:21:43.254  3529  3529 I z.mros.keyboard: Using generational CollectorTypeCMC GC.
+12-28 15:21:43.254  3529  3529 W z.mros.keyboard: Unexpected CPU variant for x86: x86_64.
+12-28 15:21:43.254  3529  3529 W z.mros.keyboard: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, alderlake, pantherlake, default
+12-28 15:21:43.259  3529  3529 D nativeloader: Load libframework-connectivity-tiramisu-jni.so using APEX ns com_android_tethering for caller /apex/com.android.tethering/javalib/framework-connectivity-t.jar: ok
+12-28 15:21:43.925  3529  3529 D nativeloader: Configuring clns-9 for other apk /data/app/~~nrwWOamp1X9huJ6dR-C2dg==/uz.mros.keyboard-AW4lOTphBBDKvqNW893FEQ==/base.apk. target_sdk_version=35, uses_libraries=, library_path=/data/app/~~nrwWOamp1X9huJ6dR-C2dg==/uz.mros.keyboard-AW4lOTphBBDKvqNW893FEQ==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/uz.mros.keyboard
+12-28 15:21:43.926  3529  3529 D CompatChangeReporter: Compat change id reported: 202956589; UID 10234; state: ENABLED
+12-28 15:21:44.075  3529  3529 V GraphicsEnvironment: Currently set values for:
+12-28 15:21:44.075  3529  3529 V GraphicsEnvironment:   angle_gl_driver_selection_pkgs=[]
+12-28 15:21:44.075  3529  3529 V GraphicsEnvironment:   angle_gl_driver_selection_values=[]
+12-28 15:21:44.075  3529  3529 V GraphicsEnvironment: uz.mros.keyboard is not listed in per-application setting
+12-28 15:21:44.076  3529  3529 V GraphicsEnvironment: No special selections for ANGLE, returning default driver choice
+12-28 15:21:44.146  3529  3529 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+--------- beginning of system
+12-28 15:21:44.325  3529  3557 I DisplayManager: Choreographer implicitly registered for the refresh rate.
+12-28 15:21:44.335  3529  3529 D DesktopExperienceFlags: Toggle override initialized to: false
+12-28 15:21:44.441  3529  3557 I GFXSTREAM: [eglDisplay.cpp(297)] Opening libGLESv1_CM_emulation.so
+12-28 15:21:44.443  3529  3557 I GFXSTREAM: [eglDisplay.cpp(297)] Opening libGLESv2_emulation.so
+12-28 15:21:44.449  3529  3557 W libc    : Access denied finding property "vendor.mesa.virtgpu.kumquat"
+12-28 15:21:44.496  3529  3557 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-28 15:21:44.546  3529  3529 D CompatChangeReporter: Compat change id reported: 303326708; UID 10234; state: ENABLED
+12-28 15:21:44.662  3529  3529 D CompatChangeReporter: Compat change id reported: 309578419; UID 10234; state: ENABLED
+12-28 15:21:44.668  3529  3529 D CompatChangeReporter: Compat change id reported: 311402873; UID 10234; state: ENABLED
+12-28 15:21:44.669  3529  3529 D CompatChangeReporter: Compat change id reported: 323349338; UID 10234; state: ENABLED
+12-28 15:21:44.715  3529  3529 D CompatChangeReporter: Compat change id reported: 349153669; UID 10234; state: ENABLED
+12-28 15:21:44.717  3529  3529 W HWUI    : Unknown dataspace 0
+12-28 15:21:44.752  3529  3571 W libc    : Access denied finding property "vendor.mesa.virtgpu.kumquat"
+12-28 15:21:44.959  3529  3529 D WindowTokenClient: Only apply configuration update to Resources because shouldReportConfigChange is false. context=uz.mros.keyboard.MrosKeyboardService@e830ff8, config={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long compactNeeded port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.33 fontWeightAdjustment=0}, display ID=0
+12-28 15:21:44.959  3529  3529 D WindowTokenClient: android.window.WindowTokenClient.onConfigurationChanged:164 android.window.WindowTokenClientController.onWindowContextTokenAttached:233 android.window.WindowTokenClientController.attachToDisplayArea:124 android.window.WindowContextController.attachToDisplayArea:107 android.window.WindowProviderService.attachBaseContext:220 
+12-28 15:21:44.970  3529  3592 I HWUI    : Using FreeType backend (prop=Auto)
+12-28 15:21:45.307  3529  3529 I Choreographer: Skipped 32 frames!  The application may be doing too much work on its main thread.
+12-28 15:21:45.308  3529  3529 D WindowOnBackDispatcher: setTopOnBackInvokedCallback (unwrapped): android.view.ViewRootImpl$$ExternalSyntheticLambda14@d594279
+12-28 15:21:45.346  3529  3529 I Surface : Creating surface for consumer unnamed-3529-0 with slotExpansion=1 for 64 slots
+12-28 15:21:45.347  3529  3529 I Surface : Creating surface for consumer VRI[SettingsActivity]#0(BLAST Consumer)0 with slotExpansion=1 for 64 slots
+12-28 15:21:46.023  3529  3529 D AutofillManager: view not autofillable - not passing ime action check
+12-28 15:21:46.064  3529  3529 D AutofillManager: view not autofillable - has multiline input type
+12-28 15:21:46.064  3529  3529 D AutofillManager: view not autofillable - has multiline input type
+12-28 15:21:46.064  3529  3529 D VRI[SettingsActivity]: WindowInsets changed: 1080x2400 statusBars:[0,136,0,0] navigationBars:[0,0,0,63] mandatorySystemGestures:[0,168,0,84] 
+12-28 15:21:46.064  3529  3529 D WindowOnBackDispatcher: setTopOnBackInvokedCallback (unwrapped): android.view.ViewRootImpl$$ExternalSyntheticLambda14@b291dff
+12-28 15:21:46.068  3529  3539 I HWUI    : Davey! duration=1263ms; Flags=1, FrameTimelineVsyncId=9720, IntendedVsync=80456602055, Vsync=80989935367, InputEventId=0, HandleInputStart=81005142311, AnimationStart=81005149842, PerformTraversalsStart=81005150242, DrawStart=81070603623, FrameDeadline=80473268721, FrameStartTime=81004952228, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=80989935367, SyncQueued=81096989858, SyncStart=81097759715, IssueDrawCommandsStart=81098081674, SwapBuffers=81516694400, FrameCompleted=81720702004, DequeueBufferDuration=164886, QueueBufferDuration=43577116, GpuCompleted=81720447465, SwapBuffersCompleted=81720702004, DisplayPresentTime=0, CommandSubmissionCompleted=81516694400, 
+12-28 15:21:46.124  3529  3529 I Surface : Creating surface for consumer unnamed-3529-1 with slotExpansion=1 for 64 slots
+12-28 15:21:46.125  3529  3529 I Surface : Creating surface for consumer VRI[SettingsActivity]#1(BLAST Consumer)1 with slotExpansion=1 for 64 slots
+12-28 15:21:47.172  3529  3605 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(wmsSync-VRI[SettingsActivity]#2) as ready
+12-28 15:21:47.173  3529  3605 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(VRI[SettingsActivity]#3) as ready
+12-28 15:21:50.650  3529  3539 I HWUI    : Davey! duration=5883ms; Flags=1, FrameTimelineVsyncId=9720, IntendedVsync=80456602055, Vsync=80989935367, InputEventId=0, HandleInputStart=81005142311, AnimationStart=81005149842, PerformTraversalsStart=81005150242, DrawStart=81873891904, FrameDeadline=80473268721, FrameStartTime=81004952228, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=80989935367, SyncQueued=82436550527, SyncStart=82436737706, IssueDrawCommandsStart=82437744245, SwapBuffers=86257940553, FrameCompleted=86340246476, DequeueBufferDuration=2824, QueueBufferDuration=229241, GpuCompleted=86340246476, SwapBuffersCompleted=86332833126, DisplayPresentTime=0, CommandSubmissionCompleted=86257940553, 
+12-28 15:21:50.691  3529  3529 I Choreographer: Skipped 322 frames!  The application may be doing too much work on its main thread.
+12-28 15:21:50.874  3529  3529 D ViewRootImpl: Skip registering CompatOnBackInvokedCallback on IME dispatcher
+12-28 15:21:50.908  3529  3538 I HWUI    : Davey! duration=5475ms; Flags=0, FrameTimelineVsyncId=9976, IntendedVsync=81006602033, Vsync=86373268485, InputEventId=0, HandleInputStart=86389647805, AnimationStart=86389650188, PerformTraversalsStart=86389724099, DrawStart=86389840742, FrameDeadline=81739935337, FrameStartTime=86389520816, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=86373268485, SyncQueued=86389976685, SyncStart=86481537360, IssueDrawCommandsStart=86485159795, SwapBuffers=86497618419, FrameCompleted=86573524145, DequeueBufferDuration=3846, QueueBufferDuration=428458, GpuCompleted=86573524145, SwapBuffersCompleted=86567245299, DisplayPresentTime=0, CommandSubmissionCompleted=86497618419, 
+12-28 15:21:51.022  3529  3529 D WindowTokenClient: Configuration not dispatch to IME because configuration is up to date. Current config={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long compactNeeded port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.33 fontWeightAdjustment=0}, reported config={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long compactNeeded port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.33 fontWeightAdjustment=0}, updated config={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long compactNeeded port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.33 fontWeightAdjustment=0}, updated display ID=0
+12-28 15:21:51.024  3529  3529 D WindowTokenClient: Configuration not dispatch to IME because configuration is up to date. Current config={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long compactNeeded port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.33 fontWeightAdjustment=0}, reported config={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long compactNeeded port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.33 fontWeightAdjustment=0}, updated config={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long compactNeeded port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.33 fontWeightAdjustment=0}, updated display ID=0
+12-28 15:21:51.120  3529  3774 I HWUI    : Davey! duration=5704ms; Flags=0, FrameTimelineVsyncId=9976, IntendedVsync=81006602033, Vsync=86373268485, InputEventId=0, HandleInputStart=86389647805, AnimationStart=86389650188, PerformTraversalsStart=86389724099, DrawStart=86484712779, FrameDeadline=86373268485, FrameStartTime=86389520816, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=86373268485, SyncQueued=86484916943, SyncStart=86571221691, IssueDrawCommandsStart=86573745750, SwapBuffers=86599221679, FrameCompleted=86797773759, DequeueBufferDuration=3835, QueueBufferDuration=301699, GpuCompleted=86797773759, SwapBuffersCompleted=86716577654, DisplayPresentTime=0, CommandSubmissionCompleted=86599221679, 
+12-28 15:22:04.139  3529  3529 D WindowOnBackDispatcher: setTopOnBackInvokedCallback (unwrapped): null
+12-28 15:22:04.184  3529  3557 D HWUI    : endAllActiveAnimators on 0x755154fd13d0 (RippleDrawable) with handle 0x755004e6c0b0
+12-28 15:22:04.291  3529  3529 D InsetsController: hide(ime())
+12-28 15:22:04.292  3529  3529 I ImeTracker: uz.mros.keyboard:a3cbf39f: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-28 15:24:16.760  3529  3529 D AutofillManager: view not autofillable - has multiline input type
+12-28 15:24:16.761  3529  3529 I AutofillManager: showAutofillDialog() return false due to improve fill dialog
+12-28 15:24:16.761  3529  3529 I ImeTracker: uz.mros.keyboard:95addd2c: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser true userId 0 displayId 0
+12-28 15:24:16.762  3529  3529 D InsetsController: show(ime())
+12-28 15:24:16.762  3529  3529 D InsetsController: Setting requestedVisibleTypes to 511 (was 503)
+12-28 15:24:16.769  3529  3529 D ImeBackCallbackSender: Register OnBackInvokedCallback with priority=0 at app window (packageName=uz.mros.keyboard)
+12-28 15:24:16.856  3529  3529 I Surface : Creating surface for consumer unnamed-3529-2 with slotExpansion=1 for 64 slots
+12-28 15:24:16.857  3529  3529 I Surface : Creating surface for consumer VRI[InputMethod]#2(BLAST Consumer)2 with slotExpansion=1 for 64 slots
+12-28 15:24:16.858  3529  3529 D WindowTokenClient: Configuration not dispatch to IME because configuration is up to date. Current config={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long compactNeeded port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.33 fontWeightAdjustment=0}, reported config={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long compactNeeded port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.33 fontWeightAdjustment=0}, updated config={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long compactNeeded port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 0 - 1080, 2400) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.33 fontWeightAdjustment=0}, updated display ID=-1
+12-28 15:24:16.899  3529  5729 W libc    : Access denied finding property "vendor.mesa.virtgpu.kumquat"
+12-28 15:24:16.902  3529  5729 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-28 15:24:16.905  3529  3529 W libc    : Access denied finding property "vendor.mesa.virtgpu.kumquat"
+12-28 15:24:17.718  3529  3529 D WindowOnBackDispatcher: setTopOnBackInvokedCallback (unwrapped): ImeOnBackInvokedCallback@144893304 Callback=android.window.ImeBackCallbackSender$ImeOnBackInvokedCallbackWrapper@6a3bcb5
+12-28 15:24:17.719  3529  3529 I Choreographer: Skipped 51 frames!  The application may be doing too much work on its main thread.
+12-28 15:24:17.732  3529  3539 I HWUI    : Davey! duration=949ms; Flags=1, FrameTimelineVsyncId=17868, IntendedVsync=232473262641, Vsync=232473262641, InputEventId=0, HandleInputStart=232473530986, AnimationStart=232473531948, PerformTraversalsStart=232473532228, DrawStart=232564386151, FrameDeadline=232489929307, FrameStartTime=232473530095, FrameInterval=16666666, WorkloadTarget=16666666, AnimationTime=232473262641, SyncQueued=232623381799, SyncStart=232623541476, IssueDrawCommandsStart=232624494255, SwapBuffers=233357195817, FrameCompleted=233423375719, DequeueBufferDuration=3045, QueueBufferDuration=170023, GpuCompleted=233423375719, SwapBuffersCompleted=233413041845, DisplayPresentTime=128986003125400, CommandSubmissionCompleted=233357195817, 
+12-28 15:24:17.945  3529  3529 D VRI[SettingsActivity]: WindowInsets changed: ime:[0,0,0,786] 
+12-28 15:24:18.075  3529  3529 W InteractionJankMonitor: Initializing without READ_DEVICE_CONFIG permission. enabled=true, interval=1, missedFrameThreshold=3, frameTimeThreshold=64, package=uz.mros.keyboard
+12-28 15:24:18.152  3529  3529 I ImeTracker: system_server:4bdba5ec: onShown
+12-28 15:24:18.372  3529  3529 W FrameTracker: Missed App frame:jankTypeLegacy: UNKNOWN: 3, jankTypeExperimental: UNKNOWN: 3, vsyncId: 18161, totalDuration: 34617922, CUJ=J<IME_INSETS_SHOW_ANIMATION::0@0@uz.mros.keyboard>
+12-28 15:24:18.372  3529  3529 W FrameTracker: Missed SF frame:jankTypeLegacy: UNKNOWN: 3, jankTypeExperimental: UNKNOWN: 3, vsyncId: 18161, totalDuration: 34617922, CUJ=J<IME_INSETS_SHOW_ANIMATION::0@0@uz.mros.keyboard>
+12-28 15:24:27.825  3529  3529 D AutofillManager: Fill dialog is enabled:false, hints=[]
+12-28 15:24:28.600  3529  3529 I Choreographer: Skipped 44 frames!  The application may be doing too much work on its main thread.
+12-28 15:24:28.602  3529  3556 I HWUI    : Davey! duration=751ms; Flags=0, FrameTimelineVsyncId=19474, IntendedVsync=243539933401, Vsync=243539933401, InputEventId=-357761070, HandleInputStart=243540096723, AnimationStart=243540100689, PerformTraversalsStart=243540101190, DrawStart=243540189341, FrameDeadline=243606595529, FrameStartTime=243540091806, FrameInterval=16666665, WorkloadTarget=16666666, AnimationTime=243539933401, SyncQueued=243556459131, SyncStart=243557219403, IssueDrawCommandsStart=243559208390, SwapBuffers=244181734910, FrameCompleted=244292573234, DequeueBufferDuration=3766, QueueBufferDuration=329721, GpuCompleted=244292573234, SwapBuffersCompleted=244288846915, DisplayPresentTime=0, CommandSubmissionCompleted=244181734910, 
+12-28 15:24:29.082  3529  3556 I HWUI    : Davey! duration=1053ms; Flags=0, FrameTimelineVsyncId=19481, IntendedVsync=243556600066, Vsync=244289933326, InputEventId=-164512327, HandleInputStart=244298210704, AnimationStart=244298214590, PerformTraversalsStart=244298223974, DrawStart=244298315510, FrameDeadline=244323266657, FrameStartTime=244298112959, FrameInterval=16666665, WorkloadTarget=16666666, AnimationTime=244289933326, SyncQueued=244301977159, SyncStart=244383678291, IssueDrawCommandsStart=244383774083, SwapBuffers=244548458811, FrameCompleted=244691979827, DequeueBufferDuration=3485, QueueBufferDuration=310412, GpuCompleted=244691979827, SwapBuffersCompleted=244683593959, DisplayPresentTime=0, CommandSubmissionCompleted=244548458811, 
+12-28 15:24:29.137  3529  3796 I HWUI    : Davey! duration=932ms; Flags=0, FrameTimelineVsyncId=19481, IntendedVsync=243556600066, Vsync=244289933326, InputEventId=0, HandleInputStart=244298210704, AnimationStart=244298214590, PerformTraversalsStart=244298223974, DrawStart=244384240388, FrameDeadline=244423266647, FrameStartTime=244298112959, FrameInterval=16666665, WorkloadTarget=16666666, AnimationTime=244289933326, SyncQueued=244384383551, SyncStart=244685974774, IssueDrawCommandsStart=244686607787, SwapBuffers=244688741440, FrameCompleted=244790598623, DequeueBufferDuration=5398, QueueBufferDuration=358093, GpuCompleted=244790598623, SwapBuffersCompleted=244776958300, DisplayPresentTime=0, CommandSubmissionCompleted=244688741440, 
+12-28 15:25:04.568  3529  3529 I ImeTracker: uz.mros.keyboard:7d7a34a5: onRequestHide at ORIGIN_IME reason HIDE_SOFT_INPUT_BY_BACK_KEY fromUser true userId 0 displayId 0
+12-28 15:25:04.568  3529  3529 D InsetsController: hide(ime())
+12-28 15:25:04.569  3529  3529 D WindowOnBackDispatcher: setTopOnBackInvokedCallback (unwrapped): android.view.ViewRootImpl$$ExternalSyntheticLambda14@b291dff
+12-28 15:25:04.569  3529  3529 D InsetsController: Setting requestedVisibleTypes to 503 (was 511)
+12-28 15:25:04.572  3529  3529 D InsetsController: hide(ime())
+12-28 15:25:04.572  3529  3529 I ImeTracker: uz.mros.keyboard:7d7a34a5: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-28 15:25:04.591  3529  3529 D VRI[SettingsActivity]: WindowInsets changed: ime:null 
+12-28 15:25:04.615  3529  3529 I ImeTracker: system_server:83b0d051: onCancelled at PHASE_CLIENT_ON_CONTROLS_CHANGED
+12-28 15:25:04.847  3529  3529 D ImeBackCallbackSender: Unregister OnBackInvokedCallback at app window (packageName=uz.mros.keyboard)
+12-28 15:25:04.847  3529  3529 I ImeTracker: uz.mros.keyboard:7d7a34a5: onHidden
+12-28 15:25:04.926  3529  3529 W FrameTracker: Missed SF frame:jankTypeLegacy: JANK_COMPOSER, jankTypeExperimental: JANK_COMPOSER, vsyncId: 24293, totalDuration: 4642161, CUJ=J<IME_INSETS_HIDE_ANIMATION::1@0@uz.mros.keyboard>
+12-28 15:26:31.073  3529  3529 D AutofillManager: view not autofillable - has multiline input type
+12-28 15:26:31.073  3529  3529 D AutofillManager: view not autofillable - has multiline input type
+12-28 15:26:31.073  3529  3529 D WindowOnBackDispatcher: setTopOnBackInvokedCallback (unwrapped): android.view.ViewRootImpl$$ExternalSyntheticLambda14@81461d0
+12-28 15:26:31.082  3529  3529 I Surface : Creating surface for consumer unnamed-3529-3 with slotExpansion=1 for 64 slots
+12-28 15:26:31.082  3529  3529 I Surface : Creating surface for consumer VRI[SettingsActivity]#3(BLAST Consumer)3 with slotExpansion=1 for 64 slots
+12-28 15:26:31.800  3529  3529 D InsetsController: hide(ime())
+12-28 15:26:31.800  3529  3529 I ImeTracker: uz.mros.keyboard:a39afb3: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-28 15:26:36.027  3529  3529 D AutofillManager: view not autofillable - has multiline input type
+12-28 15:26:36.027  3529  3529 I AutofillManager: showAutofillDialog() return false due to improve fill dialog
+12-28 15:26:36.028  3529  3529 I ImeTracker: uz.mros.keyboard:59f5e4a7: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser true userId 0 displayId 0
+12-28 15:26:36.028  3529  3529 D InsetsController: show(ime())
+12-28 15:26:36.028  3529  3529 D InsetsController: Setting requestedVisibleTypes to 511 (was 503)
+12-28 15:26:36.032  3529  3529 D ImeBackCallbackSender: Register OnBackInvokedCallback with priority=0 at app window (packageName=uz.mros.keyboard)
+12-28 15:26:36.052  3529  3529 I Surface : Creating surface for consumer unnamed-3529-4 with slotExpansion=1 for 64 slots
+12-28 15:26:36.052  3529  3529 I Surface : Creating surface for consumer VRI[InputMethod]#4(BLAST Consumer)4 with slotExpansion=1 for 64 slots
+12-28 15:26:36.273  3529  3529 D WindowOnBackDispatcher: setTopOnBackInvokedCallback (unwrapped): ImeOnBackInvokedCallback@144893304 Callback=android.window.ImeBackCallbackSender$ImeOnBackInvokedCallbackWrapper@3d1eac1
+12-28 15:26:36.294  3529  3529 D VRI[SettingsActivity]: WindowInsets changed: ime:[0,0,0,786] 
+12-28 15:26:36.773  3529  3529 I ImeTracker: uz.mros.keyboard:59f5e4a7: onShown
+12-28 15:26:36.943  3529  3529 W FrameTracker: Missed SF frame:jankTypeLegacy: JANK_COMPOSER, jankTypeExperimental: JANK_COMPOSER, vsyncId: 30783, totalDuration: 2850770, CUJ=J<IME_INSETS_SHOW_ANIMATION::0@0@uz.mros.keyboard>
+12-28 15:26:36.944  3529  3529 W FrameTracker: Missed SF frame:jankTypeLegacy: JANK_COMPOSER, jankTypeExperimental: JANK_NONE, vsyncId: 30896, totalDuration: 1742751, CUJ=J<IME_INSETS_SHOW_ANIMATION::0@0@uz.mros.keyboard>
+12-28 15:26:36.946  3529  5731 V PerfettoTrigger: Triggering /system/bin/trigger_perfetto com.android.telemetry.interaction-jank-monitor-80
+12-28 15:26:51.654  3529  3529 I ImeTracker: uz.mros.keyboard:cc02b373: onRequestHide at ORIGIN_IME reason HIDE_SOFT_INPUT_BY_BACK_KEY fromUser true userId 0 displayId 0
+12-28 15:26:51.655  3529  3529 D InsetsController: hide(ime())
+12-28 15:26:51.656  3529  3529 D WindowOnBackDispatcher: setTopOnBackInvokedCallback (unwrapped): android.view.ViewRootImpl$$ExternalSyntheticLambda14@81461d0
+12-28 15:26:51.656  3529  3529 D InsetsController: Setting requestedVisibleTypes to 503 (was 511)
+12-28 15:26:51.660  3529  3529 D InsetsController: hide(ime())
+12-28 15:26:51.660  3529  3529 I ImeTracker: uz.mros.keyboard:cc02b373: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-28 15:26:51.738  3529  3529 D VRI[SettingsActivity]: WindowInsets changed: ime:null 
+12-28 15:26:51.803  3529  3529 I ImeTracker: system_server:db137649: onCancelled at PHASE_CLIENT_ON_CONTROLS_CHANGED
+12-28 15:26:52.259  3529  3529 D ImeBackCallbackSender: Unregister OnBackInvokedCallback at app window (packageName=uz.mros.keyboard)
+12-28 15:26:52.259  3529  3529 I ImeTracker: uz.mros.keyboard:cc02b373: onHidden
+12-28 15:26:52.329  3529  3529 W FrameTracker: Missed SF frame:jankTypeLegacy: JANK_COMPOSER, jankTypeExperimental: JANK_COMPOSER, vsyncId: 33042, totalDuration: 511411, CUJ=J<IME_INSETS_HIDE_ANIMATION::1@0@uz.mros.keyboard>
+12-28 15:26:52.329  3529  3529 W FrameTracker: Missed SF frame:jankTypeLegacy: JANK_COMPOSER, jankTypeExperimental: JANK_COMPOSER, vsyncId: 33057, totalDuration: 691990, CUJ=J<IME_INSETS_HIDE_ANIMATION::1@0@uz.mros.keyboard>
+12-28 15:26:53.175  3529  3529 D WindowOnBackDispatcher: setTopOnBackInvokedCallback (unwrapped): null
+12-28 15:26:53.176  3529  3529 D AutofillManager: view not autofillable - has multiline input type
+12-28 15:26:53.176  3529  3529 D AutofillManager: view not autofillable - has multiline input type
+12-28 15:26:53.180  3529  3529 W InputEventReceiver: Attempted to finish an input event but the input event receiver has already been disposed.
+
+===== crash =====
+
+
+===== IME tizimi =====
+--------- beginning of system
+12-28 15:20:43.140   647   647 D InputMethodManagerService: Schedule initialization for users=[0]
+12-28 15:20:43.142   647   774 D InputMethodManagerService: Start initialization for user=0
+12-28 15:20:43.146   647   774 D InputMethodManagerService: Complete initialization for user=0
+12-28 15:21:00.693   647   773 I ImeTracker: com.google.android.apps.nexuslauncher:3df6672e: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false userId 0 displayId 0
+12-28 15:21:01.015  1291  1501 I ImeTracker: com.google.android.apps.nexuslauncher:3df6672e: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-28 15:21:06.067   647   773 D InputMethodManagerService: Initializing Handwriting Spy
+12-28 15:21:10.025   647  1034 I ImeTracker: system_server:74b22f31: onRequestHide at ORIGIN_SERVER reason IME_REQUESTED_CHANGED_LISTENER fromUser false displayId 0
+12-28 15:21:10.449   647   672 I ImeTracker: system_server:74b22f31: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-28 15:21:11.743   647  1819 I ImeTracker: system_server:24aa77ea: onRequestHide at ORIGIN_SERVER reason IME_REQUESTED_CHANGED_LISTENER fromUser false displayId 0
+12-28 15:21:11.744   647   672 I ImeTracker: system_server:24aa77ea: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-28 15:21:24.738   647   773 I ImeTracker: com.google.android.apps.nexuslauncher:ee45dca: onRequestHide at ORIGIN_SERVER reason HIDE_SAME_WINDOW_FOCUSED_WITHOUT_EDITOR fromUser false userId 0 displayId 0
+12-28 15:21:24.862  1291  1291 I ImeTracker: com.google.android.apps.nexuslauncher:ee45dca: onFailed at PHASE_CLIENT_VIEW_HANDLER_AVAILABLE
+12-28 15:21:24.908   647  1992 I ImeTracker: system_server:b9d26b68: onRequestHide at ORIGIN_SERVER reason IME_REQUESTED_CHANGED_LISTENER fromUser false displayId 0
+12-28 15:21:25.029  1291  1501 I ImeTracker: com.google.android.apps.nexuslauncher:c6418d2d: onRequestHide at ORIGIN_CLIENT reason HIDE_CLOSE_CURRENT_SESSION fromUser false userId 0 displayId 0
+12-28 15:21:25.030   647   672 I ImeTracker: system_server:b9d26b68: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-28 15:21:25.031  1291  1501 W InputMethodManager: Cannot set IME visibility: no view available for hide
+12-28 15:21:25.045  1291  1501 I ImeTracker: com.google.android.apps.nexuslauncher:c6418d2d: onFailed at PHASE_CLIENT_VIEW_HANDLER_AVAILABLE
+12-28 15:21:25.409   647   773 I ImeTracker: com.google.android.apps.nexuslauncher:2227314a: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false userId 0 displayId 0
+12-28 15:21:25.424  1291  1291 I ImeTracker: com.google.android.apps.nexuslauncher:2227314a: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-28 15:21:25.433   647  1204 I ImeTracker: system_server:586faf87: onRequestHide at ORIGIN_SERVER reason IME_REQUESTED_CHANGED_LISTENER fromUser false displayId 0
+12-28 15:21:25.433   647   672 I ImeTracker: system_server:586faf87: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-28 15:21:30.102   647   773 I ImeTracker: com.google.android.apps.nexuslauncher:307007c0: onRequestHide at ORIGIN_SERVER reason HIDE_SAME_WINDOW_FOCUSED_WITHOUT_EDITOR fromUser false userId 0 displayId 0
+12-28 15:21:30.242  1291  1291 I ImeTracker: com.google.android.apps.nexuslauncher:307007c0: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-28 15:21:50.690   647   663 I ImeTracker: system_server:b2dae3fd: onRequestHide at ORIGIN_SERVER reason IME_REQUESTED_CHANGED_LISTENER fromUser false displayId 0
+12-28 15:21:50.690   647   672 I ImeTracker: system_server:b2dae3fd: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-28 15:22:04.290   647   773 I ImeTracker: uz.mros.keyboard:a3cbf39f: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false userId 0 displayId 0
+12-28 15:22:04.292  3529  3529 I ImeTracker: uz.mros.keyboard:a3cbf39f: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-28 15:22:04.785   647  1260 I ImeTracker: system_server:c408f339: onRequestHide at ORIGIN_SERVER reason IME_REQUESTED_CHANGED_LISTENER fromUser false displayId 0
+12-28 15:22:04.786   647   672 I ImeTracker: system_server:c408f339: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-28 15:24:16.761  3529  3529 I ImeTracker: uz.mros.keyboard:95addd2c: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser true userId 0 displayId 0
+12-28 15:24:17.721   647   664 I ImeTracker: uz.mros.keyboard:95addd2c: onCancelled at PHASE_SERVER_POST_LAYOUT_NOTIFY_CONTROLS_CHANGED
+12-28 15:24:17.791   647   673 I ImeTracker: system_server:4bdba5ec: onRequestShow at ORIGIN_SERVER reason CONTROLS_CHANGED fromUser false displayId 0
+12-28 15:24:18.152  3529  3529 I ImeTracker: system_server:4bdba5ec: onShown
+12-28 15:25:04.568  3529  3529 I ImeTracker: uz.mros.keyboard:7d7a34a5: onRequestHide at ORIGIN_IME reason HIDE_SOFT_INPUT_BY_BACK_KEY fromUser true userId 0 displayId 0
+12-28 15:25:04.572  3529  3529 I ImeTracker: uz.mros.keyboard:7d7a34a5: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-28 15:25:04.573   647  1995 I ImeTracker: system_server:ffeffb55: onRequestShow at ORIGIN_SERVER reason IME_REQUESTED_CHANGED_LISTENER fromUser false displayId 0
+12-28 15:25:04.595   647   672 I ImeTracker: system_server:ffeffb55: onCancelled at PHASE_SERVER_ALREADY_VISIBLE
+12-28 15:25:04.614   647   673 I ImeTracker: system_server:83b0d051: onRequestShow at ORIGIN_SERVER reason CONTROLS_CHANGED fromUser false displayId 0
+12-28 15:25:04.615  3529  3529 I ImeTracker: system_server:83b0d051: onCancelled at PHASE_CLIENT_ON_CONTROLS_CHANGED
+12-28 15:25:04.847  3529  3529 I ImeTracker: uz.mros.keyboard:7d7a34a5: onHidden
+12-28 15:25:04.848   647  1995 I ImeTracker: uz.mros.keyboard:7d7a34a5: onFinished on previously finished token at PHASE_NOT_SET with STATUS_SUCCESS
+12-28 15:25:05.388   647  1282 I ImeTracker: system_server:776af106: onRequestHide at ORIGIN_SERVER reason IME_REQUESTED_CHANGED_LISTENER fromUser false displayId 0
+12-28 15:25:05.389   647   672 I ImeTracker: system_server:776af106: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-28 15:26:31.526   647   773 I ImeTracker: uz.mros.keyboard:a39afb3: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false userId 0 displayId 0
+12-28 15:26:31.800  3529  3529 I ImeTracker: uz.mros.keyboard:a39afb3: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-28 15:26:31.806   647  1820 I ImeTracker: system_server:5d5d36cf: onRequestHide at ORIGIN_SERVER reason IME_REQUESTED_CHANGED_LISTENER fromUser false displayId 0
+12-28 15:26:31.810   647   672 I ImeTracker: system_server:5d5d36cf: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-28 15:26:36.028  3529  3529 I ImeTracker: uz.mros.keyboard:59f5e4a7: onRequestShow at ORIGIN_CLIENT reason SHOW_SOFT_INPUT fromUser true userId 0 displayId 0
+12-28 15:26:36.773  3529  3529 I ImeTracker: uz.mros.keyboard:59f5e4a7: onShown
+12-28 15:26:51.654  3529  3529 I ImeTracker: uz.mros.keyboard:cc02b373: onRequestHide at ORIGIN_IME reason HIDE_SOFT_INPUT_BY_BACK_KEY fromUser true userId 0 displayId 0
+12-28 15:26:51.660  3529  3529 I ImeTracker: uz.mros.keyboard:cc02b373: onCancelled at PHASE_CLIENT_ALREADY_HIDDEN
+12-28 15:26:51.661   647   730 I ImeTracker: system_server:c51dc791: onRequestShow at ORIGIN_SERVER reason IME_REQUESTED_CHANGED_LISTENER fromUser false displayId 0
+12-28 15:26:51.663   647   672 I ImeTracker: system_server:c51dc791: onCancelled at PHASE_SERVER_ALREADY_VISIBLE
+12-28 15:26:51.690   647   673 I ImeTracker: system_server:db137649: onRequestShow at ORIGIN_SERVER reason CONTROLS_CHANGED fromUser false displayId 0
+12-28 15:26:51.803  3529  3529 I ImeTracker: system_server:db137649: onCancelled at PHASE_CLIENT_ON_CONTROLS_CHANGED
+12-28 15:26:52.259  3529  3529 I ImeTracker: uz.mros.keyboard:cc02b373: onHidden
+12-28 15:26:52.262   647  1996 I ImeTracker: uz.mros.keyboard:cc02b373: onFinished on previously finished token at PHASE_NOT_SET with STATUS_SUCCESS
+12-28 15:26:52.816   647   730 I ImeTracker: system_server:d8a61693: onRequestHide at ORIGIN_SERVER reason IME_REQUESTED_CHANGED_LISTENER fromUser false displayId 0
+12-28 15:26:52.819   647   672 I ImeTracker: system_server:d8a61693: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-28 15:26:53.225   647   664 I ImeTracker: system_server:aa27643d: onRequestHide at ORIGIN_SERVER reason IME_REQUESTED_CHANGED_LISTENER fromUser false displayId 0
+12-28 15:26:53.225   647   672 I ImeTracker: system_server:aa27643d: onCancelled at PHASE_SERVER_SHOULD_HIDE
+
+===== dumpsys input_method =====
+Input Method Manager Service state:
+  mSystemReady=true
+  mInteractive=true
+  mConcurrentMultiUserModeEnabled=false
+  mPreventImeStartupUnlessTextEditor=false
+  mCurrentImeUserId=0
+  mStylusIds=[4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  mMenuController:
+  mClientController:
+    ClientState{85437e4 mUid=10189 mPid=1050 mSelfReportedDisplayId=0}:
+      client=com.android.server.inputmethod.IInputMethodClientInvoker@33b744d
+      fallbackInputConnection=com.android.internal.inputmethod.IRemoteInputConnection$Stub$Proxy@e4e2b02
+      sessionRequested=false
+      sessionRequestedForAccessibility=false
+      curSession=null
+      selfReportedDisplayId=0
+      uid=10189
+      pid=1050
+    ClientState{20e78bb mUid=10234 mPid=3529 mSelfReportedDisplayId=0}:
+      client=com.android.server.inputmethod.IInputMethodClientInvoker@def1c13
+      fallbackInputConnection=com.android.internal.inputmethod.IRemoteInputConnection$Stub$Proxy@30eee50
+      sessionRequested=false
+      sessionRequestedForAccessibility=true
+      curSession=SessionState{uid=10234 pid=3529 ime=1044e4f session=eee176d channel=ClientState{20e78bb mUid=10234 mPid=3529 mSelfReportedDisplayId=0} userId=0}
+      selfReportedDisplayId=0
+      uid=10234
+      pid=3529
+    ClientState{bd80849 mUid=10179 mPid=1611 mSelfReportedDisplayId=0}:
+      client=com.android.server.inputmethod.IInputMethodClientInvoker@ef7f54e
+      fallbackInputConnection=com.android.internal.inputmethod.IRemoteInputConnection$Stub$Proxy@4a5666f
+      sessionRequested=false
+      sessionRequestedForAccessibility=false
+      curSession=null
+      selfReportedDisplayId=0
+      uid=10179
+      pid=1611
+    ClientState{e7f115f mUid=10198 mPid=1291 mSelfReportedDisplayId=0}:
+      client=com.android.server.inputmethod.IInputMethodClientInvoker@87c9f7c
+      fallbackInputConnection=com.android.internal.inputmethod.IRemoteInputConnection$Stub$Proxy@b8fe005
+      sessionRequested=false
+      sessionRequestedForAccessibility=false
+      curSession=SessionState{uid=10198 pid=1291 ime=1044e4f session=ecb99dc channel=ClientState{e7f115f mUid=10198 mPid=1291 mSelfReportedDisplayId=0} userId=0}
+      selfReportedDisplayId=0
+      uid=10198
+      pid=1291
+  mUserDataRepository:
+    userId=0
+      unlocked=true
+      hasMainConnection=true
+      hasVisibleConnection=false
+      boundToMethod=true
+      curClient=ClientState{20e78bb mUid=10234 mPid=3529 mSelfReportedDisplayId=0}
+      curEditorInfo:
+        inputType=0x224001 imeOptions=0x40000006 privateImeOptions=null
+        actionLabel=null actionId=0
+        initialSelStart=19 initialSelEnd=19 initialToolType=1 initialCapsMode=0x0
+        hintText=Shu yerga yozib koʻring… label=null
+        packageName=uz.mros.keyboard autofillId=1073741825 fieldId=-1 fieldName=null
+        hintLocales=null
+        supportedHandwritingGestureTypes=SELECT|SELECT_RANGE|INSERT|DELETE|DELETE_RANGE|REMOVE_SPACE|JOIN_OR_SPLIT
+        supportedHandwritingGesturePreviewTypes=SELECT|SELECT_RANGE|DELETE|DELETE_RANGE
+        isStylusHandwritingEnabled=true
+        writingToolsEnabled=true
+        contentMimeTypes=null
+      imeBindingState:
+        mFocusedWindow=android.os.BinderProxy@6dc39c7
+        mFocusedWindowSoftInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE
+        mFocusedWindowClient=ClientState{20e78bb mUid=10234 mPid=3529 mSelfReportedDisplayId=0}
+      enabledSession=SessionState{uid=10234 pid=3529 ime=1044e4f session=eee176d channel=ClientState{20e78bb mUid=10234 mPid=3529 mSelfReportedDisplayId=0} userId=0}
+      inFullscreenMode=false
+      imeDrawsNavBar=true
+      imeSwitcherMenuVisible=false
+      switchingController:
+        mRotationList:
+          Static order:
+            i=0 item=ImeSubtypeListItem{mImeName=Gboard mSubtypeName=English (US) mSubtypeShortLabel=US mSubtypeIconResId=0 mLayoutName= mSubtypeIndex=144 mShowInImeSwitcherMenu=true mIsAuxiliary=false mSuitableForHardware=true}
+            i=1 item=ImeSubtypeListItem{mImeName=MROS Klaviatura mSubtypeName=English mSubtypeShortLabel= mSubtypeIconResId=0 mLayoutName= mSubtypeIndex=2 mShowInImeSwitcherMenu=true mIsAuxiliary=false mSuitableForHardware=true}
+          Recency order:
+            i=0 item=ImeSubtypeListItem{mImeName=MROS Klaviatura mSubtypeName=English mSubtypeShortLabel= mSubtypeIconResId=0 mLayoutName= mSubtypeIndex=2 mShowInImeSwitcherMenu=true mIsAuxiliary=false mSuitableForHardware=true}
+            i=1 item=ImeSubtypeListItem{mImeName=Gboard mSubtypeName=English (US) mSubtypeShortLabel=US mSubtypeIconResId=0 mLayoutName= mSubtypeIndex=144 mShowInImeSwitcherMenu=true mIsAuxiliary=false mSuitableForHardware=true}
+        mEnabledItems:
+          i=0 item=ImeSubtypeListItem{mImeName=Gboard mSubtypeName=English (US) mSubtypeShortLabel=US mSubtypeIconResId=0 mLayoutName= mSubtypeIndex=144 mShowInImeSwitcherMenu=true mIsAuxiliary=false mSuitableForHardware=true}
+          i=1 item=ImeSubtypeListItem{mImeName=Google Voice Typing mSubtypeName=null mSubtypeShortLabel= mSubtypeIconResId=0 mLayoutName=null mSubtypeIndex=0 mShowInImeSwitcherMenu=true mIsAuxiliary=true mSuitableForHardware=false}
+          i=2 item=ImeSubtypeListItem{mImeName=MROS Klaviatura mSubtypeName=English mSubtypeShortLabel= mSubtypeIconResId=0 mLayoutName= mSubtypeIndex=2 mShowInImeSwitcherMenu=true mIsAuxiliary=false mSuitableForHardware=true}
+        User action since last switch: true
+      mLastEnabledInputMethodsStr=com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME;1594443099:com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService:uz.mros.keyboard/.MrosKeyboardService
+      active computer control input connections on display ids:[]
+  mStartInputHistory:
+    StartInput #0:
+      time=2026-12-28 15:21:10.162 (timestamp=45860) reason=SESSION_CREATED_BY_IME restarting=false
+      imeToken=android.os.Binder@db9dd93 [com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME] imeUserId=0 imeDisplayId=0
+      targetWin=android.os.BinderProxy@30d90e [com.google.android.apps.nexuslauncher] targetUserId=0 targetDisplayId=0 clientBindSeq=1
+      softInputMode=STATE_UNSPECIFIED|ADJUST_PAN
+      inputType=0x0 imeOptions=0x0 fieldId=0x0 fieldName=null actionId=0 actionLabel=null
+    StartInput #1:
+      time=2026-12-28 15:21:14.156 (timestamp=49854) reason=BOUND_TO_IMMS restarting=false
+      imeToken=android.os.Binder@db9dd93 [com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME] imeUserId=0 imeDisplayId=0
+      targetWin=android.os.BinderProxy@30d90e [com.google.android.apps.nexuslauncher] targetUserId=0 targetDisplayId=0 clientBindSeq=2
+      softInputMode=STATE_UNSPECIFIED|ADJUST_PAN
+      inputType=0x0 imeOptions=0x0 fieldId=0x0 fieldName=null actionId=0 actionLabel=null
+    StartInput #2:
+      time=2026-12-28 15:21:24.739 (timestamp=60437) reason=WINDOW_FOCUS_GAIN restarting=false
+      imeToken=android.os.Binder@db9dd93 [com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME] imeUserId=0 imeDisplayId=0
+      targetWin=android.os.BinderProxy@30d90e [com.google.android.apps.nexuslauncher] targetUserId=0 targetDisplayId=0 clientBindSeq=3
+      softInputMode=STATE_UNSPECIFIED|ADJUST_PAN
+      inputType=0x0 imeOptions=0x0 fieldId=0x0 fieldName=null actionId=0 actionLabel=null
+    StartInput #3:
+      time=2026-12-28 15:21:25.414 (timestamp=61112) reason=WINDOW_FOCUS_GAIN restarting=false
+      imeToken=android.os.Binder@db9dd93 [com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME] imeUserId=0 imeDisplayId=0
+      targetWin=android.os.BinderProxy@d1f5df7 [com.google.android.apps.nexuslauncher] targetUserId=0 targetDisplayId=0 clientBindSeq=4
+      softInputMode=STATE_UNSPECIFIED|ADJUST_NOTHING
+      inputType=0x0 imeOptions=0x0 fieldId=0x0 fieldName=null actionId=0 actionLabel=null
+    StartInput #4:
+      time=2026-12-28 15:21:30.102 (timestamp=65800) reason=WINDOW_FOCUS_GAIN restarting=false
+      imeToken=android.os.Binder@db9dd93 [com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME] imeUserId=0 imeDisplayId=0
+      targetWin=android.os.BinderProxy@d1f5df7 [com.google.android.apps.nexuslauncher] targetUserId=0 targetDisplayId=0 clientBindSeq=5
+      softInputMode=STATE_UNSPECIFIED|ADJUST_NOTHING|IS_FORWARD_NAVIGATION
+      inputType=0x0 imeOptions=0x0 fieldId=0x0 fieldName=null actionId=0 actionLabel=null
+    StartInput #5:
+      time=2026-12-28 15:21:50.791 (timestamp=86489) reason=SESSION_CREATED_BY_IME restarting=false
+      imeToken=android.os.Binder@24505c9 [uz.mros.keyboard/.MrosKeyboardService] imeUserId=0 imeDisplayId=0
+      targetWin=android.os.BinderProxy@d1f5df7 [com.google.android.apps.nexuslauncher] targetUserId=0 targetDisplayId=0 clientBindSeq=7
+      softInputMode=STATE_UNSPECIFIED|ADJUST_NOTHING
+      inputType=0x0 imeOptions=0x0 fieldId=0x0 fieldName=null actionId=0 actionLabel=null
+    StartInput #6:
+      time=2026-12-28 15:22:04.363 (timestamp=100061) reason=SESSION_CREATED_BY_IME restarting=false
+      imeToken=android.os.Binder@24505c9 [uz.mros.keyboard/.MrosKeyboardService] imeUserId=0 imeDisplayId=0
+      targetWin=android.os.BinderProxy@6dc39c7 [uz.mros.keyboard] targetUserId=0 targetDisplayId=0 clientBindSeq=8
+      softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE|IS_FORWARD_NAVIGATION
+      inputType=0x0 imeOptions=0x0 fieldId=0x0 fieldName=null actionId=0 actionLabel=null
+    StartInput #7:
+      time=2026-12-28 15:24:16.761 (timestamp=232459) reason=CHECK_FOCUS restarting=false
+      imeToken=android.os.Binder@24505c9 [uz.mros.keyboard/.MrosKeyboardService] imeUserId=0 imeDisplayId=0
+      targetWin=android.os.BinderProxy@6dc39c7 [uz.mros.keyboard] targetUserId=0 targetDisplayId=0 clientBindSeq=9
+      softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE|IS_FORWARD_NAVIGATION
+      inputType=0x224001 imeOptions=0x40000006 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    StartInput #8:
+      time=2026-12-28 15:26:31.527 (timestamp=367224) reason=WINDOW_FOCUS_GAIN restarting=false
+      imeToken=android.os.Binder@24505c9 [uz.mros.keyboard/.MrosKeyboardService] imeUserId=0 imeDisplayId=0
+      targetWin=android.os.BinderProxy@40e319f [uz.mros.keyboard] targetUserId=0 targetDisplayId=0 clientBindSeq=10
+      softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE|IS_FORWARD_NAVIGATION
+      inputType=0x0 imeOptions=0x0 fieldId=0x0 fieldName=null actionId=0 actionLabel=null
+    StartInput #9:
+      time=2026-12-28 15:26:36.028 (timestamp=371725) reason=CHECK_FOCUS restarting=false
+      imeToken=android.os.Binder@24505c9 [uz.mros.keyboard/.MrosKeyboardService] imeUserId=0 imeDisplayId=0
+      targetWin=android.os.BinderProxy@40e319f [uz.mros.keyboard] targetUserId=0 targetDisplayId=0 clientBindSeq=11
+      softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE|IS_FORWARD_NAVIGATION
+      inputType=0x224001 imeOptions=0x40000006 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+    StartInput #10:
+      time=2026-12-28 15:26:53.224 (timestamp=388922) reason=WINDOW_FOCUS_GAIN restarting=false
+      imeToken=android.os.Binder@24505c9 [uz.mros.keyboard/.MrosKeyboardService] imeUserId=0 imeDisplayId=0
+      targetWin=android.os.BinderProxy@6dc39c7 [uz.mros.keyboard] targetUserId=0 targetDisplayId=0 clientBindSeq=12
+      softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE
+      inputType=0x224001 imeOptions=0x40000006 fieldId=0xffffffff fieldName=null actionId=0 actionLabel=null
+  mSoftInputShowHideHistory:
+    SoftInputShowHide[0] #0:
+      time=2026-12-28 15:24:16.765 (timestamp=232463)
+      reason=SHOW_SOFT_INPUT inFullscreenMode=false
+      requestClient=ClientState{20e78bb mUid=10234 mPid=3529 mSelfReportedDisplayId=0}
+      focusedWindowName=Window{cdf7f1d u0 uz.mros.keyboard/uz.mros.keyboard.SettingsActivity}
+      requestWindowName=Window{cdf7f1d u0 uz.mros.keyboard/uz.mros.keyboard.SettingsActivity}
+      imeLayeringTargetName=Window{cdf7f1d u0 uz.mros.keyboard/uz.mros.keyboar

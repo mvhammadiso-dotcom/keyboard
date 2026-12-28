@@ -2,9 +2,25 @@ Android 17 API 37 1080 2400
 Input method uz.mros.keyboard/.MrosKeyboardService: now enabled for user #0 Input method uz.mros.keyboard/.MrosKeyboardService selected for user #0
 ===== eski =====
 rasm: eski-0-sozlamalar
-eski sinov maydoni topilmadi
-eski: XATO SystemExit("Topilmadi: ('Shu yerga yozib',). Ekranda:  |  |  |  |  |  |  |  |  |  |  | At a glance |  |  |  |  | Mon, Dec 28 |  | Gmail | Photos | YouTube | Home |  |  |  |  |  |  | Phone | Messages | Chrome | MROS Klaviatura | Google |  |  |  |  |  |  |  |  | Google search |  |  | Google app |  |  | Voice search |  | Camera search | ")
-eski-xato jarayon: ['4343']
+rasm: eski-1-klaviatura
+rasm: eski-2-sal
+eski maydon (sal): None
+eski sal: taklif qatori OʻZGARDI (taklif bor) farq=23.4
+eski taklif bosilgandan keyin: None
+rasm: eski-3-taklif-bosildi
+eski maydon (5+7=): None
+rasm: eski-4-kalkulyator
+eski 5+7=: taklif qatori OʻZGARDI (taklif bor) farq=18.7
+eski javob bosilgandan keyin: None
+rasm: eski-5-javob-bosildi
+rasm: eski-6-123-panel
+rasm: eski-7-salom
+eski maydon (salom): None
+eski kamchilik oynasi: Yuborish koʻrinadi | maydon: 'Salom'
+rasm: eski-9-kamchilik
+eski xatoliklar hisoboti qatori yoʻq (eski versiya)
+eski jarayon: ['3529']
+eski ANR: ['anr_2026-12-28-15-21-20-180']
 Performing Streamed Install
 Success
 Input method uz.mros.keyboard/.MrosKeyboardService: already enabled for user #0 Input method uz.mros.keyboard/.MrosKeyboardService selected for user #0
@@ -24,7 +40,8 @@ rasm: yangi-5-javob-bosildi
 rasm: yangi-6-123-panel
 rasm: yangi-7-salom
 yangi maydon (salom): 'Salom 5+7=12  salom'
-yangi kamchilik oynasi: Yuborish koʻrinadi | maydon: 'Salom'
+yangi kamchilik oynasi: Yuborish koʻrinadi | maydon: 'Salomsalom'
 rasm: yangi-9-kamchilik
 rasm: yangi-8-hisobot
-yangi jarayon: ['6290']
+yangi jarayon: ['7892']
+yangi ANR: yoʻq

@@ -1,0 +1,13 @@
+ANR fayllari: yoʻq
+
+===== exit-info =====
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+  package: uz.mros.keyboard
+    Historical Process Exit for uid=10234
+        ApplicationExitInfo #0:
+          timestamp=2026-12-28 15:29:27.321 pid=3529 realUid=10234 packageUid=10234 definingUid=10234 user=0
+          process=uz.mros.keyboard reason=16 (PACKAGE UPDATED) subreason=0 (UNKNOWN) status=0
+          importance=100 pss=0.00 rss=0.00 state=empty trace=null
+          description=stop uz.mros.keyboard due to killDueToPackageUpdate
+          anrInfo=null
