@@ -140,11 +140,11 @@ def logs(tag):
 
 def anr(tag):
     """ANR bo'lgan bo'lsa — Android yozib qo'ygan oqimlar holati: asosiy oqim nimani kutib qolgan"""
-    files = [f for f in sh('ls', '-t', '/data/anr').split() if f.startswith('anr_')]
+    files = [f for f in rootsh('ls -t /data/anr').split() if f.startswith('anr_')]
     out = ['ANR fayllari: ' + (', '.join(files) or 'yoʻq'),
            '\n===== exit-info =====\n' + sh('dumpsys', 'activity', 'exit-info', PKG, timeout=60)[:6000]]
     for f in files[:2]:
-        txt = sh('cat', '/data/anr/' + f, timeout=60)
+        txt = rootsh('cat /data/anr/' + f)
         if PKG not in txt:
             continue
         out.append(f'\n===== {f} =====')
@@ -160,10 +160,15 @@ def anr(tag):
     write(f'anr-{tag}.txt', '\n'.join(out))
 
 
+def rootsh(cmd):
+    """google_apis emulatorida su bor: /data/anr faqat root/system uchun o'qiladi"""
+    return sh('su', '0', 'sh', '-c', cmd, timeout=60)
+
+
 def sample(tag):
     """Sozlamalar sovuq ochilayotganda (yangilanishdan keyingidek) asosiy oqim nima bilan band:
     4 marta SIGQUIT — Android har safar hamma oqimlar holatini /data/anr/trace_* ga yozadi."""
-    sh('sh', '-c', 'rm -f /data/anr/trace_*')
+    rootsh('rm -f /data/anr/trace_*')
     sh('am', 'force-stop', PKG)
     time.sleep(3)
     t0 = time.time()
@@ -181,14 +186,16 @@ def sample(tag):
         if pid:
             sh('kill', '-3', pid)
     time.sleep(4)
-    files = sorted(f for f in sh('ls', '/data/anr').split() if f.startswith('trace_'))
+    files = sorted(f for f in rootsh('ls /data/anr').split() if f.startswith('trace_'))
     out = []
     for f in files:
-        txt = sh('cat', '/data/anr/' + f, timeout=60)
+        txt = rootsh('cat /data/anr/' + f)
         main = next((b for b in txt.split('\n\n') if b.strip().startswith('"main"')), '')
         out.append(f'===== {f} =====\n' + main.strip()[:6000])
-    write(f'namuna-{tag}.txt', '\n\n'.join(out) or 'trace yoʻq: ' + sh('ls', '-la', '/data/anr'))
+    write(f'namuna-{tag}.txt', '\n\n'.join(out) or 'trace yoʻq: ' + rootsh('ls -la /data/anr'))
     note(tag, 'namuna:', len(files), 'ta')
+    # force-stop tanlangan klaviaturani tizimnikiga (Gboard) almashtiradi — qaytaramiz
+    note(tag, sh('ime', 'set', IME))
     time.sleep(6)
 
 
@@ -295,7 +302,7 @@ def main():
         anr('eski-xato')
 
     adb('logcat', '-c')
-    sh('sh', '-c', 'rm -f /data/anr/anr_*')
+    rootsh('rm -f /data/anr/anr_*')
     note(adb('install', '-r', '-g', 'yangi.apk', timeout=300))
     note(sh('ime', 'enable', IME), sh('ime', 'set', IME))
     try:
