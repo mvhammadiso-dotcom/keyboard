@@ -1,4 +1,0 @@
-ANR fayllari: anr_2026-12-28-16-27-12-261
-
-===== anr_2026-12-28-16-27-12-261 =====
-Subject: Broadcast of Intent { act=android.intent.action.SIM_STATE_CHANGED flg=0x15000010 xflg=0x4 cmp=com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver (has extras) }
