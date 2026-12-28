@@ -1,47 +1,51 @@
 Android 17 API 37 1080 2400
 Input method uz.mros.keyboard/.MrosKeyboardService: now enabled for user #0 Input method uz.mros.keyboard/.MrosKeyboardService selected for user #0
 ===== eski =====
+eski namuna: jarayon 3837 1.1s
+eski namuna: 4 ta
 rasm: eski-0-sozlamalar
 rasm: eski-1-klaviatura
 rasm: eski-2-sal
-eski maydon (sal): None
-eski sal: taklif qatori OʻZGARDI (taklif bor) farq=23.4
-eski taklif bosilgandan keyin: None
+eski maydon (sal): 'Sal'
+eski sal: taklif qatori OʻZGARDI (taklif bor) farq=9.2
+eski taklif bosilgandan keyin: 'Salt'
 rasm: eski-3-taklif-bosildi
-eski maydon (5+7=): None
+eski maydon (5+7=): 'Salt5+7='
 rasm: eski-4-kalkulyator
-eski 5+7=: taklif qatori OʻZGARDI (taklif bor) farq=18.7
-eski javob bosilgandan keyin: None
+eski 5+7=: taklif qatori OʻZGARDI (taklif bor) farq=9.2
+eski javob bosilgandan keyin: 'Salt5+7=t'
 rasm: eski-5-javob-bosildi
 rasm: eski-6-123-panel
 rasm: eski-7-salom
-eski maydon (salom): None
+eski maydon (salom): 'Salt5+7=t sallm'
 eski kamchilik oynasi: Yuborish koʻrinadi | maydon: 'Salom'
 rasm: eski-9-kamchilik
 eski xatoliklar hisoboti qatori yoʻq (eski versiya)
-eski jarayon: ['3529']
-eski ANR: ['anr_2026-12-28-15-21-20-180']
+eski jarayon: ['3837']
+eski ANR: yoʻq
 Performing Streamed Install
 Success
 Input method uz.mros.keyboard/.MrosKeyboardService: already enabled for user #0 Input method uz.mros.keyboard/.MrosKeyboardService selected for user #0
 ===== yangi =====
+yangi namuna: jarayon 7984 0.1s
+yangi namuna: 4 ta
 rasm: yangi-0-sozlamalar
 rasm: yangi-1-klaviatura
 rasm: yangi-2-sal
 yangi maydon (sal): 'Sal'
-yangi sal: taklif qatori OʻZGARDI (taklif bor) farq=23.4
-yangi taklif bosilgandan keyin: 'Salom '
+yangi sal: taklif qatori OʻZGARDI (taklif bor) farq=9.2
+yangi taklif bosilgandan keyin: 'Salt'
 rasm: yangi-3-taklif-bosildi
-yangi maydon (5+7=): 'Salom 5+7='
+yangi maydon (5+7=): 'Salt5+7='
 rasm: yangi-4-kalkulyator
-yangi 5+7=: taklif qatori OʻZGARDI (taklif bor) farq=18.7
-yangi javob bosilgandan keyin: 'Salom 5+7=12 '
+yangi 5+7=: taklif qatori OʻZGARDI (taklif bor) farq=9.2
+yangi javob bosilgandan keyin: 'Salt5+7=t'
 rasm: yangi-5-javob-bosildi
 rasm: yangi-6-123-panel
 rasm: yangi-7-salom
-yangi maydon (salom): 'Salom 5+7=12  salom'
-yangi kamchilik oynasi: Yuborish koʻrinadi | maydon: 'Salomsalom'
+yangi maydon (salom): 'Salt5+7=t sallm'
+yangi kamchilik oynasi: Yuborish koʻrinadi | maydon: 'Salomsakkm'
 rasm: yangi-9-kamchilik
 rasm: yangi-8-hisobot
-yangi jarayon: ['7892']
+yangi jarayon: ['7984']
 yangi ANR: yoʻq
