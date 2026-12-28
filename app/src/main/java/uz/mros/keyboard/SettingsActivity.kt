@@ -2073,7 +2073,8 @@ class SettingsActivity : Activity() {
         guideTip(box, cRed, textIcon("🎄", 0.5f), "Bayram mavzulari",
             "🎄 Yangi yil, 🌷 Navroʻz, 🌙 Ramazon — oʻz vaqtida oʻzi yoqiladi (Sozlamalar → Mavzular).")
         guideTip(box, cTeal, textIcon("🌦", 0.5f), "Ob-havo effekti",
-            "Yomgʻir, qor, chaqmoq, tuman — klaviatura orqasida (Sozlamalar → Ob-havo effekti).")
+            "Yomgʻir, qor, chaqmoq, tuman — klaviatura orqasida (Sozlamalar → Ob-havo effekti). " +
+                "Bayram va ob-havo effektlari klaviatura ochilgach 6 soniya oʻynaydi va toʻxtaydi — yozish sekinlashmaydi.")
         guideTip(box, cOrange, textIcon("🐱", 0.5f), "Klaviatura mushugi",
             "Boʻsh joy tugmasida yashaydi, yozganingiz sari oʻsadi (Sozlamalar → Klaviatura mushugi).")
         guideTip(box, cGray, { c, x, y, s, p -> Icons.arrowsVertical(c, x, y, s, p) }, "Oʻlcham",
@@ -2106,7 +2107,8 @@ class SettingsActivity : Activity() {
             "Sozlamalar → Zaxira nusxa: sozlamalar, oʻrganilgan soʻzlar, bufer va fon rasmi bitta faylga. " +
                 "Yangi telefonda — “Zaxiradan tiklash”.")
         guideTip(box, cGreen, { c, x, y, s, p -> Icons.sync(c, x, y, s, p) }, "Yangilanishlar",
-            "Yangi versiya chiqsa bildirishnoma keladi — bir bosishda oʻrnatiladi. Nima yangiligi — “Yangiliklar”da.")
+            "Yangi versiya chiqsa bildirishnoma keladi — bir bosishda oʻrnatiladi. Nima yangiligi — “Yangiliklar”da. " +
+                "Android 16 va undan eski telefonlarda versiya 16.9.9 deb koʻrinadi, Android 17 da — 17.x.")
         guideTip(box, cBlue, textIcon("✉", 0.5f), "Kamchilik yozish",
             "Sozlamalar → Kamchilik yozish: nima ishlamayotganini yozing — GitHub orqali yuboriladi (GitHub akkaunti kerak).")
         guideTip(box, cRed, { c, x, y, s, p -> Icons.info(c, x, y, s, p) }, "Xatoliklar hisoboti",
@@ -2210,6 +2212,7 @@ class SettingsActivity : Activity() {
         private const val WHATS_NEW = "• Qoʻllanma va yangiliklar endi alohida: “Yangiliklar”da faqat yangi narsalar, " +
             "“Qoʻllanma”da — klaviaturaning hamma imkoniyatlari boʻlim-boʻlim\n" +
             "• Xatoliklar hisoboti (Sozlamalar → Yangilanishlar): muammo boʻlsa, nusxa olib yuboring — sababi tez topiladi\n" +
+            "• Android 17: klaviatura ishga tushganda sozlamalar qotib qolib (ANR) yopilishi tuzatildi — klaviatura ham shu sababli toʻxtardi\n" +
             "• Android 15–17: sozlamalardagi “Sinab koʻring” maydoni endi klaviatura ostida qolmaydi\n" +
             "• Takliflar va kalkulyator ishonchliroq: ilova matnni bermasa ham ishlaydi, ichki xato klaviaturani yopib qoʻymaydi\n" +
             "• Samsung: yangilanish oʻrnatilmasa — sababi va yechimi koʻrsatiladi (Auto Blocker)"
