@@ -160,6 +160,38 @@ def anr(tag):
     write(f'anr-{tag}.txt', '\n'.join(out))
 
 
+def sample(tag):
+    """Sozlamalar sovuq ochilayotganda (yangilanishdan keyingidek) asosiy oqim nima bilan band:
+    4 marta SIGQUIT — Android har safar hamma oqimlar holatini /data/anr/trace_* ga yozadi."""
+    sh('sh', '-c', 'rm -f /data/anr/trace_*')
+    sh('am', 'force-stop', PKG)
+    time.sleep(3)
+    t0 = time.time()
+    sh('am', 'start', '-n', SET)
+    pid = None
+    for _ in range(40):
+        p = sh('pidof', PKG).split()
+        if p:
+            pid = p[0]
+            break
+        time.sleep(0.1)
+    note(tag, 'namuna: jarayon', pid, f'{time.time() - t0:.1f}s')
+    for _ in range(4):
+        time.sleep(1.0)
+        if pid:
+            sh('kill', '-3', pid)
+    time.sleep(4)
+    files = sorted(f for f in sh('ls', '/data/anr').split() if f.startswith('trace_'))
+    out = []
+    for f in files:
+        txt = sh('cat', '/data/anr/' + f, timeout=60)
+        main = next((b for b in txt.split('\n\n') if b.strip().startswith('"main"')), '')
+        out.append(f'===== {f} =====\n' + main.strip()[:6000])
+    write(f'namuna-{tag}.txt', '\n\n'.join(out) or 'trace yoʻq: ' + sh('ls', '-la', '/data/anr'))
+    note(tag, 'namuna:', len(files), 'ta')
+    time.sleep(6)
+
+
 def open_field(tag):
     start(SET, wait=9)
     # yangilangandan keyin: "Android 17 uchun yangilanish" kartasi, yangiliklar yoki qo'llanma oynasi
@@ -173,6 +205,10 @@ def open_field(tag):
 
 def run(tag):
     note(f'===== {tag} =====')
+    try:
+        sample(tag)
+    except BaseException as e:  # noqa: BLE001
+        note(tag, 'namuna olinmadi:', repr(e))
     open_field(tag)
     time.sleep(4)  # bayram effekti 6 soniyada to'xtaydi
     pic(f'{tag}-1-klaviatura')
