@@ -2210,6 +2210,7 @@ class SettingsActivity : Activity() {
         private const val WHATS_NEW = "• Qoʻllanma va yangiliklar endi alohida: “Yangiliklar”da faqat yangi narsalar, " +
             "“Qoʻllanma”da — klaviaturaning hamma imkoniyatlari boʻlim-boʻlim\n" +
             "• Xatoliklar hisoboti (Sozlamalar → Yangilanishlar): muammo boʻlsa, nusxa olib yuboring — sababi tez topiladi\n" +
+            "• Android 15–17: sozlamalardagi “Sinab koʻring” maydoni endi klaviatura ostida qolmaydi\n" +
             "• Takliflar va kalkulyator ishonchliroq: ilova matnni bermasa ham ishlaydi, ichki xato klaviaturani yopib qoʻymaydi\n" +
             "• Samsung: yangilanish oʻrnatilmasa — sababi va yechimi koʻrsatiladi (Auto Blocker)"
     }

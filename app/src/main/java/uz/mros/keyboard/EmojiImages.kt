@@ -44,15 +44,49 @@ object EmojiImages {
         }
         executor.execute {
             try {
-                val list = app?.assets?.list(DIR) ?: emptyArray()
-                val set = HashSet<String>(list.size * 2)
-                for (n in list) if (n.endsWith(".webp")) set.add(n.removeSuffix(".webp"))
+                val set = namesFromApk() ?: namesFromAssets()
                 names = set
                 available = set.isNotEmpty()
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 available = false
             }
         }
+    }
+
+    /**
+     * Emoji fayllari ro'yxati — to'g'ridan-to'g'ri APK (zip) katalogidan.
+     * AssetManager.list() butun ro'yxat (~3700 fayl) davomida AssetManager qulfini ushlab turadi; shu paytda asosiy
+     * oqim har qanday rasm/resurs olishda kutib qoladi. Android 17 emulatorida bu 0,6 soniyadan oshdi va sozlamalar
+     * oynasi "javob bermayapti" (ANR) bo'lib yopildi — klaviatura ham shu jarayonda. Zip katalogini o'qish qulfsiz.
+     */
+    private fun namesFromApk(): Set<String>? {
+        val info = app?.applicationInfo ?: return null
+        val prefix = "assets/$DIR/"
+        val set = HashSet<String>(8192)
+        val apks = listOfNotNull(info.sourceDir) + (info.splitSourceDirs?.toList() ?: emptyList())
+        for (apk in apks) {
+            try {
+                java.util.zip.ZipFile(apk).use { zip ->
+                    val e = zip.entries()
+                    while (e.hasMoreElements()) {
+                        val n = e.nextElement().name
+                        if (n.startsWith(prefix) && n.endsWith(".webp") && n.indexOf('/', prefix.length) < 0) {
+                            set.add(n.substring(prefix.length, n.length - 5))
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                return null
+            }
+        }
+        return set
+    }
+
+    private fun namesFromAssets(): Set<String> {
+        val list = app?.assets?.list(DIR) ?: emptyArray()
+        val set = HashSet<String>(list.size * 2)
+        for (n in list) if (n.endsWith(".webp")) set.add(n.removeSuffix(".webp"))
+        return set
     }
 
     fun keyFor(emoji: String): String {
