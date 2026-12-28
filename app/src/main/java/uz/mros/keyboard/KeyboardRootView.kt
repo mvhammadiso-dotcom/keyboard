@@ -260,6 +260,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         incognitoAuto = prefs.incognitoAuto && (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
         editSelecting = false
         gameActive = computeGame()
+        fxUntil = SystemClock.uptimeMillis() + FX_MS
         wmsActive = prefs.wmsFor(currentPkg)
         capsCharsOff = false
         if (prefs.floating != floatingOn) setFloating(prefs.floating, save = false)
@@ -781,6 +782,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         /** Har bir holat (tik/yonbosh) uchun oxirgi ma'lum insetlar — qayta ochilganda sakrash bo'lmasin */
         private val lastInsets = HashMap<Int, IntArray>()
         private const val SUGGEST_DELAY_MS = 40L
+        private const val FX_MS = 6000L
         private const val CACHE_LEN = 96
         private const val TRANSLATE_DELAY_MS = 450L
 
@@ -837,6 +839,21 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     /** Hozirgi bayram mavzusi (null — yo'q) */
     private var festiveId: String? = null
     private var festiveFx: FestiveFx? = null
+
+    /**
+     * Bayram va ob-havo harakati klaviatura ochilgach bir necha soniya o'ynab, keyin joyida qotadi:
+     * to'xtovsiz qor yozish paytida butun klaviaturani sekundiga 30 marta qayta chizdirib, tugmalarni sekinlashtirardi.
+     */
+    private var fxUntil = 0L
+    private var fxLast = 0L
+    override var fxClock = 60_000L
+        private set
+    override val fxRunning: Boolean get() = !gameActive && SystemClock.uptimeMillis() < fxUntil
+
+    private fun tickFx(now: Long) {
+        if (now < fxUntil && !gameActive) fxClock += (now - fxLast).coerceIn(0L, 100L)
+        fxLast = now
+    }
 
     /** Ob-havo effekti (null — o'chiq yoki ma'lumot eski) */
     private var weatherFx: WeatherFx? = null
@@ -1006,6 +1023,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     override fun dispatchDraw(canvas: Canvas) {
         val now = SystemClock.uptimeMillis()
+        tickFx(now)
         val liquid = liquidEffects
         var animate = false
         // orqa fon dog'lari endi qimirlamaydi: doimiy qayta chizish klaviaturani sekinlashtirardi
@@ -1032,7 +1050,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         drawAnnouncement(canvas)
         if (animate) postInvalidateOnAnimation()
         // bayram va ob-havo effektlari: ~30 kadr/s; game rejimida to'xtaydi
-        else if ((festiveFx != null || weatherFx != null) && !gameActive) postInvalidateDelayed(33L)
+        else if ((festiveFx != null || weatherFx != null) && fxRunning) postInvalidateDelayed(33L)
     }
 
     /** Game rejimida effekt joyida qotadi — kadrlar o'yinga qoladi */
@@ -1042,7 +1060,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val fx = festiveFx
         val wx = weatherFx
         if (fx == null && wx == null) return
-        if (!gameActive) festiveFrozen = now
+        festiveFrozen = fxClock
         // yomg'ir, qor, tuman, momaqaldiroq — bayram effektidan ustun; ochiq havo va bulut — bayram bo'lsa bayram
         if (wx != null && (wx.strong || fx == null)) wx.draw(canvas, w, h, festiveFrozen, topEdge)
         else fx?.draw(canvas, w, h, festiveFrozen, topEdge)

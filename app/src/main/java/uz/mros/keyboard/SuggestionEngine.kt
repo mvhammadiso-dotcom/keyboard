@@ -16,6 +16,12 @@ class SuggestionEngine(private val context: Context) {
     private val dicts = ConcurrentHashMap<Lang, Dict>()
     private val loading = HashSet<Lang>()
     private val user = HashMap<Lang, HashMap<String, Int>>()
+
+    /** Fonda oldindan o'qilgan shaxsiy lug'atlar: birinchi harfda klaviatura faylni kutib qolmaydi */
+    private val readAhead = ConcurrentHashMap<Lang, HashMap<String, Int>>()
+
+    /** Fayl yozish navbati: asosiy oqim (tugmalar) diskni kutmaydi */
+    private val disk = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val dirty = HashSet<Lang>()
     private var learnedSinceSave = 0
     private val main = Handler(Looper.getMainLooper())
@@ -25,6 +31,7 @@ class SuggestionEngine(private val context: Context) {
 
     fun prepare(lang: Lang) {
         if (dicts.containsKey(lang)) return
+        if (!user.containsKey(lang)) disk.execute { readAhead[lang] = readUser(lang) }
         synchronized(loading) {
             if (!loading.add(lang)) return
         }
@@ -62,24 +69,24 @@ class SuggestionEngine(private val context: Context) {
         return Dict(keys, scores)
     }
 
-    private fun userMap(lang: Lang): HashMap<String, Int> {
-        return user.getOrPut(lang) {
-            val m = HashMap<String, Int>()
-            val f = userFile(lang)
-            if (f.exists()) {
-                try {
-                    f.forEachLine(Charsets.UTF_8) { line ->
-                        val tab = line.lastIndexOf('\t')
-                        if (tab > 0) {
-                            val c = line.substring(tab + 1).toIntOrNull()
-                            if (c != null) m[line.substring(0, tab)] = c
-                        }
-                    }
-                } catch (_: Exception) {
+    private fun userMap(lang: Lang): HashMap<String, Int> =
+        user.getOrPut(lang) { readAhead.remove(lang) ?: readUser(lang) }
+
+    private fun readUser(lang: Lang): HashMap<String, Int> {
+        val m = HashMap<String, Int>()
+        val f = userFile(lang)
+        if (!f.exists()) return m
+        try {
+            f.forEachLine(Charsets.UTF_8) { line ->
+                val tab = line.lastIndexOf('\t')
+                if (tab > 0) {
+                    val c = line.substring(tab + 1).toIntOrNull()
+                    if (c != null) m[line.substring(0, tab)] = c
                 }
             }
-            m
+        } catch (_: Exception) {
         }
+        return m
     }
 
     private fun userFile(lang: Lang) = File(context.filesDir, "user_${lang.code}.txt")
@@ -87,31 +94,46 @@ class SuggestionEngine(private val context: Context) {
     fun suggest(lang: Lang, typed: String, officialApostrophe: Boolean, limit: Int = 3): List<String> {
         val key = normalize(typed)
         if (key.isEmpty()) return emptyList()
-        val scores = HashMap<String, Long>()
-
+        // Eng yaxshi [limit] ta so'z bir o'tishda topiladi: minglab so'zni saralash har harfda klaviaturani to'xtatib turardi
+        val words = arrayOfNulls<String>(limit)
+        val best = LongArray(limit)
+        fun offer(w: String, score: Long) {
+            for (k in 0 until limit) if (words[k] == w) return
+            var p = limit
+            while (p > 0) {
+                val o = words[p - 1]
+                if (o != null && (best[p - 1] > score || best[p - 1] == score && o.length <= w.length)) break
+                p--
+            }
+            if (p == limit) return
+            for (k in limit - 1 downTo p + 1) {
+                words[k] = words[k - 1]
+                best[k] = best[k - 1]
+            }
+            words[p] = w
+            best[p] = score
+        }
         val d = dicts[lang]
+        // Shaxsiy so'zlar oldin: ularning bahosi doim lug'atdagidan baland
+        for ((w, cnt) in userMap(lang)) {
+            if (w.length > key.length && w.startsWith(key)) {
+                val at = if (d != null) lowerBound(d.keys, w) else -1
+                val base = if (d != null && at < d.keys.size && d.keys[at] == w) d.scores[at].toLong() else 0L
+                offer(w, base + 50_000L + cnt * 20_000L)
+            }
+        }
         if (d != null && d.keys.isNotEmpty()) {
             var i = lowerBound(d.keys, key)
             var scanned = 0
             while (i < d.keys.size && scanned < 6000) {
                 val w = d.keys[i]
                 if (!w.startsWith(key)) break
-                if (w != key) scores[w] = d.scores[i].toLong()
+                if (w != key) offer(w, d.scores[i].toLong())
                 i++
                 scanned++
             }
         }
-        for ((w, cnt) in userMap(lang)) {
-            if (w.length > key.length && w.startsWith(key)) {
-                val base = scores[w] ?: 0L
-                scores[w] = base + 50_000L + cnt * 20_000L
-            }
-        }
-        if (scores.isEmpty()) return emptyList()
-        val top = scores.entries.sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key.length })
-            .take(limit)
-            .map { format(it.key, typed, lang, officialApostrophe) }
-        return top
+        return words.filterNotNull().map { format(it, typed, lang, officialApostrophe) }
     }
 
     fun isKnown(lang: Lang, word: String): Boolean {
@@ -142,15 +164,17 @@ class SuggestionEngine(private val context: Context) {
         dirty.clear()
         for (lang in langs) {
             val m = user[lang] ?: continue
-            try {
-                // eng ko'p ishlatilgan 5000 so'zni saqlaymiz
-                val entries = m.entries.sortedByDescending { it.value }.take(5000)
-                userFile(lang).bufferedWriter(Charsets.UTF_8).use { w ->
-                    for (e in entries) {
-                        w.write(e.key); w.write("\t"); w.write(e.value.toString()); w.write("\n")
+            val copy = m.entries.map { it.key to it.value }
+            disk.execute {
+                try {
+                    // eng ko'p ishlatilgan 5000 so'zni saqlaymiz
+                    userFile(lang).bufferedWriter(Charsets.UTF_8).use { w ->
+                        for ((k, v) in copy.sortedByDescending { it.second }.take(5000)) {
+                            w.write(k); w.write("\t"); w.write(v.toString()); w.write("\n")
+                        }
                     }
+                } catch (_: Exception) {
                 }
-            } catch (_: Exception) {
             }
         }
     }
@@ -158,14 +182,16 @@ class SuggestionEngine(private val context: Context) {
     /** Fayllar tashqaridan almashtirildi (zaxiradan tiklash) — xotiradagi nusxani tashlaymiz */
     fun reloadUser() {
         user.clear()
+        readAhead.clear()
         dirty.clear()
         learnedSinceSave = 0
     }
 
     fun clearLearned() {
         user.clear()
+        readAhead.clear()
         dirty.clear()
-        for (l in Lang.values()) userFile(l).delete()
+        disk.execute { for (l in Lang.values()) userFile(l).delete() }
     }
 
     private fun format(word: String, typed: String, lang: Lang, officialApostrophe: Boolean): String {
