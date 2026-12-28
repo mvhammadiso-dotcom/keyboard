@@ -1,0 +1,27 @@
+MROS Keyboard — xatoliklar hisoboti
+Vaqt: 2026-12-28 14:52:13
+Versiya: 17.0.67
+Telefon: Google sdk_gphone64_x86_64
+Android: 17 (API 37)
+Proshivka: sdk_gphone64_x86_64-userdebug 17 CE2A.260420.051.A3 16571990 dev-keys
+Klaviatura: yoqilgan, tanlangan
+
+— Sozlamalar —
+Tillar: uz,ru,en · hozirgi: uz
+Takliflar: ha · kalkulyator: ha · oʻrganish: ha · emoji taklifi: ha
+Game: 0 · WMS hammasi: yoʻq · chiroyli shrift: 0 · inkognito: yoʻq
+Suzuvchi: yoʻq · bir qoʻlda: 0 · ovoz: yoʻq/0 · tebranish: ha
+Mavzu: 0 · orqa fon olingan: yoʻq · xiralik: yoʻq · burchak: 4
+
+— Klaviatura (jarayon boshlanganidan beri) —
+Maydon: uz.mros.keyboard · inputType=0x224001 · imeOptions=0x40000006
+Ruxsatlar: takliflar ha · kalkulyator ha
+Ishga tushish: 1 · kech: 0
+Matn oʻqish: 4 · javobsiz: 0 · xato: 0
+Takliflar hisoblandi: 12 · koʻrsatildi: 5 · kalkulyator: 2
+
+— Android ilovani yopgan holatlar —
+2026-12-28 14:47:24  yangilandi  (stop uz.mros.keyboard due to killDueToPackageUpdate)  xotira: 0 MB
+
+— Xatolar jurnali —
+Xato yozilmagan
