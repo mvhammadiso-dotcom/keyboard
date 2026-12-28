@@ -1731,11 +1731,20 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             Diag.error("matnni oʻqish", t)
             null
         }
-        val t = if (raw == null) {
+        val t = when {
             // ilova javob bermadi — o'zimiz yozganimizdan foydalanamiz
-            Diag.textNull.incrementAndGet()
-            shadow
-        } else raw.toString()
+            raw == null -> {
+                Diag.textNull.incrementAndGet()
+                shadow
+            }
+            // ba'zi muharrirlar matnni bermaydi ("" qaytaradi), garchi biz hozirgina yozgan bo'lsak ham:
+            // kursor boshida emasligini bilsak — o'zimiz yozganimiz to'g'riroq
+            raw.isEmpty() && shadow.isNotEmpty() && cursorPos != 0 -> {
+                Diag.textNull.incrementAndGet()
+                shadow
+            }
+            else -> raw.toString()
+        }
         shadow = t
         beforeCache = t
         return t
