@@ -26,6 +26,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1', cache-disabled: true }
 
+      - name: 3D emoji (relizdagidek — ularsiz sinov haqiqiy holatni ko'rsatmaydi)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/googlefonts/noto-emoji /tmp/noto
+          (cd /tmp/noto && git sparse-checkout set --no-cone '/3D/fonts/LICENSE' '/3D/png/128/*')
+          pip install --quiet --break-system-packages pillow
+          python3 tools/noto_emoji.py /tmp/noto/3D/png/128 app/src/main/assets/emoji3d 96
+          ls app/src/main/assets/emoji3d | wc -l
+
       - name: Yangi APK (shu tarmoqdan, reliz qilinmaydi)
         run: |
           # versiya v17.0.4 dan baland bo'lsin — eskisining ustiga o'rnatiladi

@@ -138,6 +138,28 @@ def logs(tag):
     write(f'logcat-{tag}.txt', '\n'.join(out))
 
 
+def anr(tag):
+    """ANR bo'lgan bo'lsa — Android yozib qo'ygan oqimlar holati: asosiy oqim nimani kutib qolgan"""
+    files = [f for f in sh('ls', '-t', '/data/anr').split() if f.startswith('anr_')]
+    out = ['ANR fayllari: ' + (', '.join(files) or 'yoʻq'),
+           '\n===== exit-info =====\n' + sh('dumpsys', 'activity', 'exit-info', PKG, timeout=60)[:6000]]
+    for f in files[:2]:
+        txt = sh('cat', '/data/anr/' + f, timeout=60)
+        if PKG not in txt:
+            continue
+        out.append(f'\n===== {f} =====')
+        out.extend(l for l in txt.splitlines()[:12] if l.strip())
+        # asosiy oqim va AssetManager / qulf bilan bog'liq oqimlar
+        for block in txt.split('\n\n'):
+            head = block.strip().splitlines()[0] if block.strip() else ''
+            if head.startswith('"main"') or 'AssetManager' in block or 'waiting to lock' in block:
+                out.append(block.strip()[:4000])
+        if len(out) > 60:
+            break
+    note(tag, 'ANR:', files[:2] or 'yoʻq')
+    write(f'anr-{tag}.txt', '\n'.join(out))
+
+
 def open_field(tag):
     start(SET, wait=9)
     # yangilangandan keyin: "Android 17 uchun yangilanish" kartasi, yangiliklar yoki qo'llanma oynasi
@@ -221,6 +243,7 @@ def run(tag):
     else:
         note(tag, 'xatoliklar hisoboti qatori yoʻq (eski versiya)')
     logs(tag)
+    anr(tag)
 
 
 def main():
@@ -233,8 +256,10 @@ def main():
     except BaseException as e:  # noqa: BLE001 — sinov davom etsin
         note('eski: XATO', repr(e))
         logs('eski-xato')
+        anr('eski-xato')
 
     adb('logcat', '-c')
+    sh('sh', '-c', 'rm -f /data/anr/anr_*')
     note(adb('install', '-r', '-g', 'yangi.apk', timeout=300))
     note(sh('ime', 'enable', IME), sh('ime', 'set', IME))
     try:
@@ -242,6 +267,7 @@ def main():
     except BaseException as e:  # noqa: BLE001
         note('yangi: XATO', repr(e))
         logs('yangi-xato')
+        anr('yangi-xato')
     write('sinov.txt', '\n'.join(LOG) + '\n')
 
 
