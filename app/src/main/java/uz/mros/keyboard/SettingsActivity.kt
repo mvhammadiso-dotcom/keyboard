@@ -360,11 +360,18 @@ class SettingsActivity : Activity() {
 
         // KO'RINISH
         val look = section(col, "KOʻRINISH", "Mavzu ilova va klaviaturaga birga qoʻllanadi.")
-        segmentRow(look, gi(R.drawable.gi_palette), "Mavzu",
-            listOf("Avto", "Yorugʻ", "Qorongʻi"), prefs.theme) {
-            prefs.theme = it
-            if (isDarkTheme() != dark) window.decorView.postDelayed({ if (!isFinishing) recreate() }, 220L)
+        val themeChanged = { if (isDarkTheme() != dark) window.decorView.postDelayed({ if (!isFinishing) recreate() }, 420L) }
+        var autoTheme: IosSwitch? = null
+        switchRowRef(look, gi(R.drawable.gi_palette), "Qorongʻi mavzu", null, dark, night = true) {
+            prefs.theme = if (it) 2 else 1
+            autoTheme?.setChecked(false, true)
+            themeChanged()
         }
+        separator(look)
+        autoTheme = switchRowRef(look, gi(R.drawable.gi_palette), "Telefon mavzusiga moslash", null, prefs.theme == 0) {
+            prefs.theme = if (it) 0 else if (dark) 2 else 1
+            themeChanged()
+        }.first
         separator(look)
         switchRow(look, gi(R.drawable.gi_liquid), "Suyuq effektlar",
             "Jele animatsiya, suv toʻlqini, yorugʻlik", prefs.liquidEffects) { prefs.liquidEffects = it }
@@ -1276,9 +1283,9 @@ class SettingsActivity : Activity() {
     private var gallerySwitch: IosSwitch? = null
 
     /** switchRow, lekin kalit va izoh matnini qaytaradi (keyin yangilash uchun) */
-    private fun switchRowRef(parent: LinearLayout, icon: View, title: String, sub: String?, value: Boolean,
+    private fun switchRowRef(parent: LinearLayout, icon: View, title: String, sub: String?, value: Boolean, night: Boolean = false,
                              onChange: (Boolean) -> Unit): Pair<IosSwitch, TextView?> {
-        val sw = IosSwitch(this, dark)
+        val sw = IosSwitch(this, dark, night)
         sw.setChecked(value, false)
         sw.onChange = onChange
         val r = row(parent, icon, title, sub, sw)

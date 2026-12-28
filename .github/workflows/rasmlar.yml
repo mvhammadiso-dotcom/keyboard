@@ -73,7 +73,7 @@ jobs:
 
       - name: Xato bo'lsa — oxirgi ekran
         if: failure()
-        run: mkdir -p screenshots; timeout 20 adb logcat -d -b crash | tail -80; timeout 20 adb exec-out screencap -p > screenshots/xato.png || true
+        run: free -m; tail -15 /tmp/emu.log; sudo dmesg | grep -iE 'oom|killed' | tail -5; mkdir -p screenshots; timeout 20 adb logcat -d -b crash | tail -80; timeout 20 adb exec-out screencap -p > screenshots/xato.png || true
 
       - uses: actions/upload-artifact@v4
         if: always()

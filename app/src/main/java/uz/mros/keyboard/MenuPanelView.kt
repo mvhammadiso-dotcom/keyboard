@@ -250,7 +250,7 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
     private fun controlRect(it: Item, out: RectF) {
         val r = it.rect
         when (it) {
-            is Toggle -> out.set(r.right - dp(12f) - dp(50f), r.centerY() - dp(15f), r.right - dp(12f), r.centerY() + dp(15f))
+            is Toggle -> out.set(r.right - dp(12f) - dp(56f), r.centerY() - dp(15f), r.right - dp(12f), r.centerY() + dp(15f))
             is Segment -> {
                 val w = min(r.width() * 0.58f, dp(64f) * it.options.size)
                 out.set(r.right - dp(7f) - w, r.top + dp(7f), r.right - dp(7f), r.bottom - dp(7f))
@@ -345,19 +345,10 @@ class MenuPanelView(context: Context, private val host: Host) : View(context) {
         }
     }
 
-    private fun drawSwitch(c: Canvas, r: RectF, on: Boolean, g: GlassTheme) {
-        if (on) {
-            g.drawGlass(c, r, r.height() / 2f, GlassTheme.Fill.ACCENT, 0f, withShadow = false)
-        } else {
-            g.fillRound(c, r, r.height() / 2f, g.divider)
-        }
-        val kr = r.height() / 2f - dp(2.5f)
-        val kx = if (on) r.right - dp(2.5f) - kr else r.left + dp(2.5f) + kr
-        knobPaint.color = g.shadow
-        c.drawCircle(kx, r.centerY() + dp(1.2f), kr, knobPaint)
-        knobPaint.color = 0xFFFFFFFF.toInt()
-        c.drawCircle(kx, r.centerY(), kr, knobPaint)
-    }
+    private val kalit = KalitChizma()
+
+    private fun drawSwitch(c: Canvas, r: RectF, on: Boolean, g: GlassTheme) =
+        kalit.draw(c, r.left, r.centerY() - dp(13.5f), r.width(), dp(27f), if (on) 1f else 0f, g.dark)
 
     private fun drawSegments(c: Canvas, r: RectF, options: List<String>, sel: Int, g: GlassTheme) {
         g.fillRound(c, r, dp(11f), g.divider)
