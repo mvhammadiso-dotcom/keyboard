@@ -1,7 +1,7 @@
 Android 17 API 37 1080 2400
 Input method uz.mros.keyboard/.MrosKeyboardService: now enabled for user #0 Input method uz.mros.keyboard/.MrosKeyboardService selected for user #0
 ===== eski =====
-eski namuna: jarayon 3476 0.5s
+eski namuna: jarayon 4818 0.1s
 eski namuna: 4 ta
 eski Input method uz.mros.keyboard/.MrosKeyboardService selected for user #0
 rasm: eski-0-sozlamalar
@@ -22,13 +22,13 @@ eski maydon (salom): None
 eski kamchilik oynasi: Yuborish koʻrinadi | maydon: 'Salom'
 rasm: eski-9-kamchilik
 eski xatoliklar hisoboti qatori yoʻq (eski versiya)
-eski jarayon: ['3912']
-eski ANR: ['anr_2026-12-28-16-06-58-292', 'anr_2026-12-28-16-06-44-347']
+eski jarayon: ['4818']
+eski ANR: ['anr_2026-12-28-16-27-12-261']
 Performing Streamed Install
 Success
 Input method uz.mros.keyboard/.MrosKeyboardService: already enabled for user #0 Input method uz.mros.keyboard/.MrosKeyboardService selected for user #0
 ===== yangi =====
-yangi namuna: jarayon 8300 0.4s
+yangi namuna: jarayon 7971 0.1s
 yangi namuna: 4 ta
 yangi Input method uz.mros.keyboard/.MrosKeyboardService selected for user #0
 rasm: yangi-0-sozlamalar
@@ -49,5 +49,5 @@ yangi maydon (salom): 'Salom 5+7=12  salom'
 yangi kamchilik oynasi: Yuborish koʻrinadi | maydon: 'Salomsalom'
 rasm: yangi-9-kamchilik
 rasm: yangi-8-hisobot
-yangi jarayon: ['8300']
+yangi jarayon: ['7971']
 yangi ANR: yoʻq

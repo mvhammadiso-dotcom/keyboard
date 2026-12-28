@@ -1,37 +1,4 @@
-ANR fayllari: anr_2026-12-28-16-06-58-292, anr_2026-12-28-16-06-44-347, anr_2026-12-28-16-06-06-190
+ANR fayllari: anr_2026-12-28-16-27-12-261
 
-===== exit-info =====
-ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
-Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
-  package: uz.mros.keyboard
-    Historical Process Exit for uid=10234
-        ApplicationExitInfo #0:
-          timestamp=2026-12-28 16:06:45.981 pid=3476 realUid=10234 packageUid=10234 definingUid=10234 user=0
-          process=uz.mros.keyboard reason=6 (ANR) subreason=0 (UNKNOWN) status=0
-          importance=100 pss=0.00 rss=0.00 state=empty trace=/data/system/procexitstore/anr_2026-12-28-16-06-44-347.gz
-          description=user request after error: Input dispatching timed out (9b2f9b1 uz.mros.keyboard/uz.mros.keyboard.SettingsActivity is not responding. Waited 5000ms for FocusEvent(hasFocus=true)).
-          anrInfo=null
-
-===== anr_2026-12-28-16-06-58-292 =====
-Subject: Broadcast of Intent { act=android.intent.action.DOMAINS_NEED_VERIFICATION flg=0x10000010 xflg=0x4 cmp=com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver (has extras) }
-Timeout: 14565
-TimeoutStart: 101926
-RssHwmKb: 288792
-RssKb: 288044
-RssAnonKb: 86704
-RssShmemKb: 1776
-VmSwapKb: 0
-BaseFsVerity: false
---- CriticalEventLog ---
-
-===== anr_2026-12-28-16-06-44-347 =====
-Subject: Input dispatching timed out (9b2f9b1 uz.mros.keyboard/uz.mros.keyboard.SettingsActivity is not responding. Waited 5000ms for FocusEvent(hasFocus=true)).
-Timeout: 5000
-TimeoutStart: 97859
-RssHwmKb: 192148
-RssKb: 186696
-RssAnonKb: 86536
-RssShmemKb: 872
-VmSwapKb: 0
-BaseFsVerity: false
---- CriticalEventLog ---
+===== anr_2026-12-28-16-27-12-261 =====
+Subject: Broadcast of Intent { act=android.intent.action.SIM_STATE_CHANGED flg=0x15000010 xflg=0x4 cmp=com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver (has extras) }
