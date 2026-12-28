@@ -138,25 +138,53 @@ def logs(tag):
     write(f'logcat-{tag}.txt', '\n'.join(out))
 
 
+def pull_root(path):
+    """/data/anr dagi faylni (root) /data/local/tmp ga ko'chirib, kompyuterga olib, matnini qaytaradi"""
+    name = path.rsplit('/', 1)[-1]
+    rootsh(f'cp {path} /data/local/tmp/{name} && chmod 644 /data/local/tmp/{name}')
+    local = f'/tmp/{name}'
+    adb('pull', f'/data/local/tmp/{name}', local, timeout=120)
+    sh('rm', '-f', f'/data/local/tmp/{name}')
+    try:
+        with open(local, 'rb') as fh:
+            data = fh.read()
+    except OSError:
+        return ''
+    if data[:2] == b'\x1f\x8b':
+        import gzip
+        data = gzip.decompress(data)
+    return data.decode(errors='replace').replace('\r\n', '\n')
+
+
+def threads(txt):
+    """Bizning jarayon bo'limidagi oqimlar: asosiy oqim to'liq + qulf kutayotgan/ushlab turganlar"""
+    i = txt.find('Cmd line: ' + PKG)
+    if i < 0:
+        return 'bizning jarayon yoʻq (' + str(len(txt)) + ' belgi)\n' + txt[:1500]
+    sec = txt[i:]
+    j = sec.find('----- end')
+    if j > 0:
+        sec = sec[:j]
+    blocks = re.split(r'\n\s*\n', sec)
+    out = []
+    for b in blocks:
+        b = b.strip()
+        if b.startswith('"main"') or 'AssetManager' in b or 'waiting to lock' in b or ' Blocked' in b.split('\n', 1)[0]:
+            out.append(b[:5000])
+    return '\n\n'.join(out) or sec[:5000]
+
+
 def anr(tag):
     """ANR bo'lgan bo'lsa — Android yozib qo'ygan oqimlar holati: asosiy oqim nimani kutib qolgan"""
     files = [f for f in rootsh('ls -t /data/anr').split() if f.startswith('anr_')]
-    out = ['ANR fayllari: ' + (', '.join(files) or 'yoʻq'),
-           '\n===== exit-info =====\n' + sh('dumpsys', 'activity', 'exit-info', PKG, timeout=60)[:6000]]
-    for f in files[:2]:
-        txt = rootsh('cat /data/anr/' + f)
-        if PKG not in txt:
-            continue
-        out.append(f'\n===== {f} =====')
-        out.extend(l for l in txt.splitlines()[:12] if l.strip())
-        # asosiy oqim va AssetManager / qulf bilan bog'liq oqimlar
-        for block in txt.split('\n\n'):
-            head = block.strip().splitlines()[0] if block.strip() else ''
-            if head.startswith('"main"') or 'AssetManager' in block or 'waiting to lock' in block:
-                out.append(block.strip()[:4000])
-        if len(out) > 60:
-            break
-    note(tag, 'ANR:', files[:2] or 'yoʻq')
+    out = ['ANR fayllari: ' + (', '.join(files) or 'yoʻq')]
+    for f in files[:3]:
+        txt = pull_root('/data/anr/' + f)
+        subj = next((l for l in txt.split('\n') if l.startswith('Subject:')), '')
+        out.append(f'\n===== {f} =====\n{subj}')
+        if PKG in subj:
+            out.append(threads(txt))
+    note(tag, 'ANR:', files[:3] or 'yoʻq')
     write(f'anr-{tag}.txt', '\n'.join(out))
 
 
@@ -189,9 +217,7 @@ def sample(tag):
     files = sorted(f for f in rootsh('ls /data/anr').split() if f.startswith('trace_'))
     out = []
     for f in files:
-        txt = rootsh('cat /data/anr/' + f)
-        main = next((b for b in txt.split('\n\n') if b.strip().startswith('"main"')), '')
-        out.append(f'===== {f} =====\n' + main.strip()[:6000])
+        out.append(f'===== {f} =====\n' + threads(pull_root('/data/anr/' + f)))
     write(f'namuna-{tag}.txt', '\n\n'.join(out) or 'trace yoʻq: ' + rootsh('ls -la /data/anr'))
     note(tag, 'namuna:', len(files), 'ta')
     # force-stop tanlangan klaviaturani tizimnikiga (Gboard) almashtiradi — qaytaramiz
