@@ -172,8 +172,14 @@ class GlassIcon(
     private val dst = RectF()
     private var angle = 0f
     private var last = 0L
-    /** tez aylanish (tekshirish/yuklash paytida) */
+    /** Faqat tekshirish/yuklash paytida aylanadi: doimiy aylanish butun sozlamalar oynasini to'xtovsiz chizdirardi */
     var fast = false
+        set(v) {
+            if (field == v) return
+            field = v
+            last = 0L
+            invalidate()
+        }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val s = (sizeDp * density).toInt()
@@ -193,11 +199,11 @@ class GlassIcon(
         val cy = w * (0.07f + 0.40f)
         val s = w * 0.46f
         glyph.strokeWidth = w * 0.05f
-        if (spin) {
+        if (spin && fast) {
             val now = SystemClock.uptimeMillis()
             val dt = if (last == 0L) 0f else ((now - last) / 1000f).coerceIn(0f, 0.05f)
             last = now
-            angle = (angle + dt * (if (fast) 420f else 60f)) % 360f
+            angle = (angle + dt * 420f) % 360f
             c.save()
             c.rotate(angle, cx, cy)
             d(c, cx, cy, s, glyph)

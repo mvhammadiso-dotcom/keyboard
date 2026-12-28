@@ -1,5 +1,6 @@
 MROS Keyboard 17.0
 
+• ⚡ Sozlamalar oynasi qotmaydi: yangilanish belgisi endi faqat tekshirish paytida aylanadi
 • ⚡ Tezlashdi: Yangi yil qori, chiroqlar va ob-havo effekti klaviatura ochilgach 6 soniya oʻynaydi va joyida toʻxtaydi (avval butun yozish davomida klaviaturani qayta chizib, sekinlashtirardi). Soʻz takliflari tezroq hisoblanadi, lugʻat fonda saqlanadi
 • Android 17 uchun yangilanish: versiya endi 17.0.0 dan boshlanadi. Android 16 va undan eski telefonlarda ilova 16.9.9 deb koʻrinadi, telefon Android 17 ga oʻtganda oʻzi 17 ga almashadi
 • Kamchilik yozish: Sozlamalarda yangi qator — nima ishlamayotganini yozib yuboring
