@@ -5,6 +5,7 @@ sinov.yml ishga tushiradi. Avval telefonlardagi versiya (eski.apk), keyin shu ta
 maydondagi matn, xatoliklar hisoboti, logcat.
 """
 import io
+import re
 import os
 import sys
 import time
@@ -95,10 +96,25 @@ def pick(tag, base, what):
 
 
 def field_text():
-    for n in nodes():
-        if n.get('class') == 'android.widget.EditText':
+    """Yozilayotgan maydon matni (ko'rinmasa — None: klaviatura ostida qolgan)"""
+    ns = nodes()
+    for n in ns:
+        if n.get('focused') == 'true' and 'EditText' in (n.get('class') or ''):
+            return n.get('text')
+    for n in ns:
+        if 'EditText' in (n.get('class') or ''):
             return n.get('text')
     return None
+
+
+def dismiss_dialogs():
+    """Yangilanish kartasi, yangiliklar yoki qo'llanma oynasi — hammasini yopamiz"""
+    for _ in range(8):
+        texts = [(n.get('text') or '').strip().lower() for n in nodes()]
+        hit = next((t for t in ('davom etish', 'tushunarli') if t in texts), None)
+        if not hit:
+            return
+        tap(hit, wait=2.5, tries=2)
 
 
 def write(name, text):
@@ -123,10 +139,10 @@ def logs(tag):
 
 
 def open_field(tag):
-    start(SET, wait=7)
+    start(SET, wait=9)
     # yangilangandan keyin: "Android 17 uchun yangilanish" kartasi, yangiliklar yoki qo'llanma oynasi
-    for t in ('Davom etish', 'Tushunarli', 'Tushunarli'):
-        tap(t, wait=2.5, tries=1)
+    time.sleep(3)
+    dismiss_dialogs()
     pic(f'{tag}-0-sozlamalar')
     if not scroll_to('Shu yerga yozib', n=45):
         note(tag, 'sinov maydoni topilmadi')
@@ -165,9 +181,32 @@ def run(tag):
     pic(f'{tag}-7-salom')
     note(tag, 'maydon (salom):', repr(field_text()))
 
-    # xatoliklar hisoboti (faqat yangi versiyada bor)
+    # "Kamchilik yozish" oynasi: klaviatura ochilganda yozish joyi va "Yuborish" ko'rinadimi
     sh('input', 'keyevent', 'BACK')
     time.sleep(1.5)
+    for _ in range(40):
+        if telefon.find('Kamchilik yozish'):
+            break
+        telefon.swipe(0.5, 0.35, 0.5, 0.85)
+    if tap('Kamchilik yozish', wait=3, tries=2):
+        for n in nodes():
+            if 'EditText' in (n.get('class') or ''):
+                x1, y1, x2, y2 = map(int, re.findall(r'-?\d+', n.get('bounds')))
+                sh('input', 'tap', (x1 + x2) // 2, (y1 + y2) // 2)
+                break
+        time.sleep(3)
+        type_keys('salom')
+        time.sleep(1.5)
+        vis = [(n.get('text') or '') for n in nodes()]
+        note(tag, 'kamchilik oynasi:', 'Yuborish koʻrinadi' if 'Yuborish' in vis else 'Yuborish KOʻRINMAYDI', '| maydon:', repr(field_text()))
+        pic(f'{tag}-9-kamchilik')
+        sh('input', 'keyevent', 'BACK')
+        time.sleep(1.5)
+        sh('input', 'keyevent', 'BACK')
+        time.sleep(1.5)
+        dismiss_dialogs()
+
+    # xatoliklar hisoboti (faqat yangi versiyada bor)
     for _ in range(40):
         if telefon.find('Xatoliklar hisoboti'):
             break
