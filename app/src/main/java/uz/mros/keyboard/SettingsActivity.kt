@@ -150,7 +150,15 @@ class SettingsActivity : Activity() {
         scroll.addView(col, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         scroll.setOnApplyWindowInsetsListener { v, insets ->
             val pad = systemPadding(insets)
-            v.setPadding(0, pad[0], 0, pad[1])
+            // Android 15+ (edge-to-edge): oyna klaviatura chiqqanda kichraymaydi va maydon klaviatura ostida qolardi.
+            // Ro'yxatni klaviatura balandligicha qisqartiramiz — ScrollView yozilayotgan maydonni o'zi tepaga suradi
+            val ime = imeBottom(insets)
+            val lp = v.layoutParams as FrameLayout.LayoutParams
+            if (lp.bottomMargin != ime) {
+                lp.bottomMargin = ime
+                v.layoutParams = lp
+            }
+            v.setPadding(0, pad[0], 0, if (ime > 0) 0 else pad[1])
             insets
         }
 
@@ -897,6 +905,10 @@ class SettingsActivity : Activity() {
     }
 
     // ======================= qatorlar =======================
+
+    /** Klaviatura (IME) egallagan pastki joy; Android 11 dan eskisida oyna o'zi kichrayadi — 0 */
+    private fun imeBottom(insets: WindowInsets): Int =
+        if (Build.VERSION.SDK_INT >= 30) insets.getInsets(WindowInsets.Type.ime()).bottom else 0
 
     @Suppress("DEPRECATION")
     private fun systemPadding(insets: WindowInsets): IntArray {
