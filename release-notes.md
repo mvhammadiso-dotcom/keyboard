@@ -1,4 +1,4 @@
-MROS Keyboard 10.10 — yangiliklar
+MROS Keyboard 17.0 — yangiliklar
 
 • 📖 Qoʻllanma va yangiliklar endi alohida (Sozlamalar → Yangilanishlar). “Yangiliklar”da — faqat shu versiyada qoʻshilgan yoki oʻzgargan narsalar. “Qoʻllanma”da — klaviaturaning hamma imkoniyatlari, boʻlim-boʻlim: asosiy, yozish, bufer, koʻrinish, ovoz, rejimlar, boshqa
 • 🧾 Xatoliklar hisoboti: Sozlamalar → Xatoliklar hisoboti → “Nusxa olish” yoki “Ulashish”. Unda telefon modeli, Android versiyasi, sozlamalar, klaviaturaning ichki hisoblagichlari, Android ilovani nima uchun yopgani va xatolar bor. Muammo boʻlsa — shuni yuboring, sababi tez topiladi. Yozgan matningiz hisobotga kirmaydi

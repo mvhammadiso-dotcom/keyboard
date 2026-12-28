@@ -53,10 +53,21 @@ object Updater {
     }
 
     fun currentVersionName(ctx: Context): String = try {
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
+            ?.let { AppNotice.shown(it, currentVersion(ctx) % 10_000) } ?: "?"
+    } catch (_: Exception) {
+        "?"
+    }
+
+    /** Haqiqiy versiya nomi (ekrandagi "16.9.9" ko'rinishi emas) — xatoliklar hisoboti uchun */
+    fun realVersionName(ctx: Context): String = try {
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
     } catch (_: Exception) {
         "?"
     }
+
+    /** Ekranda ko'rsatish uchun: "v17.0.3" → "v17.0.3", Android 17 dan pastda "v16.9.9 (3)" */
+    fun shownTag(tag: String): String = "v" + AppNotice.shown(tag.removePrefix("v"), versionFromTag(tag) % 10_000)
 
     /** "v10.0.5" -> 10*1_000_000 + 0*10_000 + 5 (build.gradle.kts dagi versionCode bilan bir xil formula) */
     fun versionFromTag(tag: String): Long {

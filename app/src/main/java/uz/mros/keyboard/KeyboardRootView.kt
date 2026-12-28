@@ -170,9 +170,9 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     private val announceText = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private var announceLayout: StaticLayout? = null
     private var announceLayoutKey = 0L
-    /** O'rnatilgan versiya (jarayon davomida o'zgarmaydi — yangilanish jarayonni qayta ishga tushiradi) */
-    private val appVersion by lazy { Updater.currentVersionName(ime) }
-    private val announceVersion by lazy { "MROS Keyboard $appVersion" }
+    /** Har yangilanishda va telefon Android 17 ga oʻtganda bir marta */
+    private val announceId by lazy { AppNotice.key(ime) }
+    private val announceVersion by lazy { "MROS Keyboard " + Updater.currentVersionName(ime) }
 
     private var suggestionsAllowed = true
     private var learningAllowed = true
@@ -273,6 +273,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             Diag.error("game", t)
             false
         }
+        fxUntil = SystemClock.uptimeMillis() + FX_MS
         wmsActive = prefs.wmsFor(currentPkg)
         capsCharsOff = false
         safe("suzuvchi") {
@@ -840,17 +841,12 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         /** Har bir holat (tik/yonbosh) uchun oxirgi ma'lum insetlar — qayta ochilganda sakrash bo'lmasin */
         private val lastInsets = HashMap<Int, IntArray>()
         private const val SUGGEST_DELAY_MS = 40L
+        private const val FX_MS = 6000L
         private const val CACHE_LEN = 96
         private const val TRANSLATE_DELAY_MS = 450L
 
-        /** Bir martalik xabar (10.10.30 yangilanishi). Yangi xabar uchun ID, versiyalar va matnni almashtiring */
-        private const val ANNOUNCE_ID = "2026-12-last-update"
-        /** Xabar chiqadigan versiyalar: 10.10.30 (tarmoq) va 10.10.31 (main) — kodi bir xil */
-        private val ANNOUNCE_VERSIONS = arrayOf("10.10.30", "10.10.31")
-        /** 2027-02-01 00:00 (Toshkent) dan keyin umuman chiqmaydi */
-        private const val ANNOUNCE_UNTIL = 1801422000000L
-        private const val ANNOUNCE_TITLE = "📢 Bu oxirgi yangilanish"
-        private const val ANNOUNCE_BODY = "Xato yoki muammo boʻlsa, ayting. Bir oy davomida yangilanish boʻlmaydi."
+        private const val ANNOUNCE_TITLE = "Android 17 uchun yangilanish"
+        private const val ANNOUNCE_BODY = "Kamchilik topsangiz, MROS Keyboard sozlamalaridagi “Kamchilik yozish”dan yuboring."
     }
 
     private fun applyBottomPadding() {
@@ -904,6 +900,21 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     /** Hozirgi bayram mavzusi (null — yo'q) */
     private var festiveId: String? = null
     private var festiveFx: FestiveFx? = null
+
+    /**
+     * Bayram va ob-havo harakati klaviatura ochilgach bir necha soniya o'ynab, keyin joyida qotadi:
+     * to'xtovsiz qor yozish paytida butun klaviaturani sekundiga 30 marta qayta chizdirib, tugmalarni sekinlashtirardi.
+     */
+    private var fxUntil = 0L
+    private var fxLast = 0L
+    override var fxClock = 60_000L
+        private set
+    override val fxRunning: Boolean get() = !gameActive && SystemClock.uptimeMillis() < fxUntil
+
+    private fun tickFx(now: Long) {
+        if (now < fxUntil && !gameActive) fxClock += (now - fxLast).coerceIn(0L, 100L)
+        fxLast = now
+    }
 
     /** Ob-havo effekti (null — o'chiq yoki ma'lumot eski) */
     private var weatherFx: WeatherFx? = null
@@ -1073,6 +1084,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
 
     override fun dispatchDraw(canvas: Canvas) {
         val now = SystemClock.uptimeMillis()
+        tickFx(now)
         val liquid = liquidEffects
         var animate = false
         // orqa fon dog'lari endi qimirlamaydi: doimiy qayta chizish klaviaturani sekinlashtirardi
@@ -1099,7 +1111,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         drawAnnouncement(canvas)
         if (animate) postInvalidateOnAnimation()
         // bayram va ob-havo effektlari: ~30 kadr/s; game rejimida to'xtaydi
-        else if ((festiveFx != null || weatherFx != null) && !gameActive) postInvalidateDelayed(33L)
+        else if ((festiveFx != null || weatherFx != null) && fxRunning) postInvalidateDelayed(33L)
     }
 
     /** Game rejimida effekt joyida qotadi — kadrlar o'yinga qoladi */
@@ -1109,7 +1121,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         val fx = festiveFx
         val wx = weatherFx
         if (fx == null && wx == null) return
-        if (!gameActive) festiveFrozen = now
+        festiveFrozen = fxClock
         // yomg'ir, qor, tuman, momaqaldiroq — bayram effektidan ustun; ochiq havo va bulut — bayram bo'lsa bayram
         if (wx != null && (wx.strong || fx == null)) wx.draw(canvas, w, h, festiveFrozen, topEdge)
         else fx?.draw(canvas, w, h, festiveFrozen, topEdge)
@@ -1212,10 +1224,9 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     // ================= bir martalik xabar =================
 
     private fun maybeShowAnnouncement() {
-        if (announceOn || prefs.announceSeen == ANNOUNCE_ID) return
-        if (System.currentTimeMillis() >= ANNOUNCE_UNTIL) return
-        // faqat shu yangilanishning versiyalarida — keyingi versiyalarda eskirgan xabar chiqib qolmaydi
-        if (appVersion !in ANNOUNCE_VERSIONS) return
+        if (announceOn || prefs.announceSeen == announceId) return
+        // yangi o'rnatilgan yoki xabar sozlamalarda ko'rilgan bo'lsa — chiqmaydi
+        if (AppNotice.done(ime)) { prefs.announceSeen = announceId; return }
         announceOn = true
         announceAt = SystemClock.uptimeMillis()
         keyboard.cancelAll()
@@ -1226,7 +1237,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         announceOn = false
         announceDrawn = false
         announceDown = false
-        prefs.announceSeen = ANNOUNCE_ID
+        prefs.announceSeen = announceId
+        AppNotice.markSeen(ime)
         invalidate()
     }
 

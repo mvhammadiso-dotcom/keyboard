@@ -96,7 +96,7 @@ object Diag {
         lastKey = key
         lastAt = now
         repeats = 0
-        sb.append(stamp(now)).append("  ").append(kind).append("  v").append(Updater.currentVersionName(ctx))
+        sb.append(stamp(now)).append("  ").append(kind).append("  v").append(Updater.realVersionName(ctx))
             .append("  ").append(where).append('\n')
         appendStack(sb, e)
         sb.append('\n')
@@ -143,7 +143,9 @@ object Diag {
         val sb = StringBuilder()
         sb.append("MROS Keyboard — xatoliklar hisoboti\n")
         sb.append("Vaqt: ").append(stamp(System.currentTimeMillis())).append('\n')
-        sb.append("Versiya: ").append(Updater.currentVersionName(ctx)).append('\n')
+        val real = Updater.realVersionName(ctx)
+        val shown = Updater.currentVersionName(ctx)
+        sb.append("Versiya: ").append(real).append(if (shown != real) " (ekranda: $shown)" else "").append('\n')
         sb.append("Telefon: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append('\n')
         sb.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")
         samsungPlatform()?.let { sb.append("Samsung platforma: ").append(it).append('\n') }

@@ -219,6 +219,9 @@ class SettingsActivity : Activity() {
         row(upd, gi(R.drawable.gi_guide), "Qoʻllanma",
             "Barcha imkoniyatlar va ularni qanday ishlatish", chevron()).setOnClickListener { showGuide() }
         separator(upd)
+        row(upd, gi(R.drawable.gi_send), "Kamchilik yozish",
+            "Xato yoki taklifni yuborish", chevron()).setOnClickListener { AppNotice.report(this) }
+        separator(upd)
         val diagRow = row(upd, gi(R.drawable.gi_info), "Xatoliklar hisoboti", diagSubtitle(), chevron())
         diagRow.setOnClickListener { showDiag(subtitleOf(diagRow)) }
 
@@ -365,11 +368,18 @@ class SettingsActivity : Activity() {
 
         // KO'RINISH
         val look = section(col, "KOʻRINISH", "Mavzu ilova va klaviaturaga birga qoʻllanadi.")
-        segmentRow(look, gi(R.drawable.gi_palette), "Mavzu",
-            listOf("Avto", "Yorugʻ", "Qorongʻi"), prefs.theme) {
-            prefs.theme = it
-            if (isDarkTheme() != dark) window.decorView.postDelayed({ if (!isFinishing) recreate() }, 220L)
+        val themeChanged = { if (isDarkTheme() != dark) window.decorView.postDelayed({ if (!isFinishing) recreate() }, 420L) }
+        var autoTheme: IosSwitch? = null
+        switchRowRef(look, gi(R.drawable.gi_palette), "Qorongʻi mavzu", null, dark, night = true) {
+            prefs.theme = if (it) 2 else 1
+            autoTheme?.setChecked(false, true)
+            themeChanged()
         }
+        separator(look)
+        autoTheme = switchRowRef(look, gi(R.drawable.gi_palette), "Telefon mavzusiga moslash", null, prefs.theme == 0) {
+            prefs.theme = if (it) 0 else if (dark) 2 else 1
+            themeChanged()
+        }.first
         separator(look)
         switchRow(look, gi(R.drawable.gi_liquid), "Suyuq effektlar",
             "Jele animatsiya, suv toʻlqini, yorugʻlik", prefs.liquidEffects) { prefs.liquidEffects = it }
@@ -1281,9 +1291,9 @@ class SettingsActivity : Activity() {
     private var gallerySwitch: IosSwitch? = null
 
     /** switchRow, lekin kalit va izoh matnini qaytaradi (keyin yangilash uchun) */
-    private fun switchRowRef(parent: LinearLayout, icon: View, title: String, sub: String?, value: Boolean,
+    private fun switchRowRef(parent: LinearLayout, icon: View, title: String, sub: String?, value: Boolean, night: Boolean = false,
                              onChange: (Boolean) -> Unit): Pair<IosSwitch, TextView?> {
-        val sw = IosSwitch(this, dark)
+        val sw = IosSwitch(this, dark, night)
         sw.setChecked(value, false)
         sw.onChange = onChange
         val r = row(parent, icon, title, sub, sw)
@@ -1793,8 +1803,8 @@ class SettingsActivity : Activity() {
         val mine = Updater.currentVersionName(this)
         return when {
             Updater.repo.isBlank() -> "Manba sozlanmagan"
-            prefs.latestVersion > cur -> "Yangi versiya bor: ${prefs.latestTag} (sizda $mine)"
-            prefs.latestVersion == cur -> "Oxirgi versiya: ${prefs.latestTag} — sizda shu ✓"
+            prefs.latestVersion > cur -> "Yangi versiya bor: ${Updater.shownTag(prefs.latestTag)} (sizda $mine)"
+            prefs.latestVersion == cur -> "Oxirgi versiya: ${Updater.shownTag(prefs.latestTag)} — sizda shu ✓"
             else -> "Sizdagi versiya: $mine"
         }
     }
@@ -1823,7 +1833,7 @@ class SettingsActivity : Activity() {
                     if (r.version > Updater.currentVersion(this)) {
                         showUpdateDialog(r)
                     } else {
-                        if (user) toast("Sizda oxirgi versiya: ${r.tag}")
+                        if (user) toast("Sizda oxirgi versiya: ${Updater.shownTag(r.tag)}")
                     }
                 }
             } catch (e: Exception) {
@@ -1840,7 +1850,7 @@ class SettingsActivity : Activity() {
                         setUpdateBusy(false, updateStatusText())
                         if (user) showUpdateDialog(known)
                     } else {
-                        setUpdateBusy(false, if (known != null) "$msg · oxirgi maʼlum: ${known.tag}" else msg)
+                        setUpdateBusy(false, if (known != null) "$msg · oxirgi maʼlum: ${Updater.shownTag(known.tag)}" else msg)
                         if (user) showCheckFailed(if (offline) "Internetga ulanib boʻlmadi." else msg)
                     }
                 }
@@ -1868,7 +1878,7 @@ class SettingsActivity : Activity() {
         val size = if (r.size > 0) "\n\nHajmi: %.1f MB".format(r.size / (1024.0 * 1024.0)) else ""
         val notes = r.notes.ifBlank { "Yangi versiyani oʻrnatasizmi?" }
         dialog()
-            .setTitle("Yangi versiya: ${r.tag}")
+            .setTitle("Yangi versiya: ${Updater.shownTag(r.tag)}")
             .setMessage(notes + size)
             .setPositiveButton("Yangilash") { _, _ -> startInstall(r) }
             .setNegativeButton("Keyinroq", null)
@@ -1910,10 +1920,15 @@ class SettingsActivity : Activity() {
     /** Birinchi o'rnatishda — qo'llanma, yangilangandan keyin — faqat yangiliklar */
     private fun maybeShowGuide() {
         val cur = Updater.currentVersion(this)
-        if (prefs.lastSeenVersion == cur) return
+        if (prefs.lastSeenVersion == cur) {
+            AppNotice.updated(this, null)   // telefon Android 17 ga o'tgan bo'lsa
+            return
+        }
         val updated = prefs.lastSeenVersion != 0L
         prefs.lastSeenVersion = cur
-        if (updated) showNews(true) else showGuide()
+        // avval "Android 17 uchun yangilanish" kartasi (bo'lsa), yopilgach — yangiliklar (yangi o'rnatilganda — qo'llanma)
+        val next = { if (!isFinishing) { if (updated) showNews(true) else showGuide() } }
+        if (!AppNotice.updated(this) { next() }) next()
     }
 
     /** Sarlavha va versiya qatori bilan bo'sh oyna tanasi */
@@ -2080,6 +2095,8 @@ class SettingsActivity : Activity() {
                 "Yangi telefonda — “Zaxiradan tiklash”.")
         guideTip(box, cGreen, { c, x, y, s, p -> Icons.sync(c, x, y, s, p) }, "Yangilanishlar",
             "Yangi versiya chiqsa bildirishnoma keladi — bir bosishda oʻrnatiladi. Nima yangiligi — “Yangiliklar”da.")
+        guideTip(box, cBlue, textIcon("✉", 0.5f), "Kamchilik yozish",
+            "Sozlamalar → Kamchilik yozish: nima ishlamayotganini yozing — GitHub orqali yuboriladi (GitHub akkaunti kerak).")
         guideTip(box, cRed, { c, x, y, s, p -> Icons.info(c, x, y, s, p) }, "Xatoliklar hisoboti",
             "Muammo boʻlsa: Sozlamalar → Xatoliklar hisoboti → “Nusxa olish” va bizga yuboring. Yozgan matningiz unda boʻlmaydi.")
 

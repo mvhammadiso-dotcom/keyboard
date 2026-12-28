@@ -34,8 +34,8 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/** iOS uslubidagi o'chirgich (switch), shisha tutqich bilan. */
-class IosSwitch(context: Context, private val dark: Boolean) : View(context) {
+/** Shisha kalit: yoqiqda yashil chiziqli tiniq shisha, o'chiqda qizil chiziqli xira kapsula. [night]: kunduz/tun. */
+class IosSwitch(context: Context, private val dark: Boolean, private val night: Boolean = false) : View(context) {
     private val density = resources.displayMetrics.density
     private fun dp(v: Float) = v * density
 
@@ -43,16 +43,17 @@ class IosSwitch(context: Context, private val dark: Boolean) : View(context) {
         private set
     var onChange: ((Boolean) -> Unit)? = null
 
-    private var progress = 0f
+    private var pos = 0f
+    private var speed = 0f
     private var lastFrame = 0L
-    private val track = RectF()
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val knobShadow = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val gloss = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val art = KalitChizma()
 
     fun setChecked(v: Boolean, animate: Boolean) {
         isOn = v
-        if (!animate) progress = if (v) 1f else 0f
+        if (!animate) {
+            pos = if (v) 1f else 0f
+            speed = 0f
+        }
         lastFrame = 0L
         invalidate()
     }
@@ -63,39 +64,28 @@ class IosSwitch(context: Context, private val dark: Boolean) : View(context) {
         onChange?.invoke(isOn)
     }
 
+    // atrofida shu'la va soya uchun joy qoldiriladi
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(dp(51f).toInt(), dp(31f).toInt())
+        setMeasuredDimension(dp(66f).toInt(), dp(42f).toInt())
     }
 
     override fun onDraw(c: Canvas) {
         val target = if (isOn) 1f else 0f
-        val now = SystemClock.uptimeMillis()
-        if (abs(progress - target) > 0.001f) {
+        if (abs(pos - target) > 0.002f || abs(speed) > 0.02f) {
+            val now = SystemClock.uptimeMillis()
             val dt = if (lastFrame == 0L) 0.016f else ((now - lastFrame) / 1000f).coerceIn(0.001f, 0.05f)
             lastFrame = now
-            val step = dt / 0.22f
-            progress = if (progress < target) minOf(target, progress + step) else maxOf(target, progress - step)
+            repeat(4) { // prujina: bikrligi 340, so'nishi 0.66
+                speed += ((target - pos) * 340f - speed * 24.3f) * dt / 4f
+                pos += speed * dt / 4f
+            }
             postInvalidateOnAnimation()
         } else {
-            progress = target
+            pos = target
+            speed = 0f
             lastFrame = 0L
         }
-        val w = width.toFloat()
-        val h = height.toFloat()
-        track.set(0f, 0f, w, h)
-        val off = if (dark) 0x52787880 else 0x29787880
-        paint.color = Glass.blend(off, 0xFF34C759.toInt(), progress)
-        c.drawRoundRect(track, h / 2f, h / 2f, paint)
-        // trekdagi yaltirash (shisha)
-        gloss.shader = LinearGradient(0f, 0f, 0f, h, 0x33FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
-        c.drawRoundRect(track, h / 2f, h / 2f, gloss)
-        val r = h / 2f - dp(2f)
-        val ease = progress * progress * (3f - 2f * progress)
-        val cx = dp(2f) + r + (w - 2 * dp(2f) - 2 * r) * ease
-        knobShadow.color = 0x2E000000
-        c.drawCircle(cx, h / 2f + dp(1.5f), r, knobShadow)
-        paint.color = 0xFFFFFFFF.toInt()
-        c.drawCircle(cx, h / 2f, r, paint)
+        art.draw(c, dp(2f), dp(6f), dp(62f), dp(30f), pos, dark, night)
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -182,8 +172,14 @@ class GlassIcon(
     private val dst = RectF()
     private var angle = 0f
     private var last = 0L
-    /** tez aylanish (tekshirish/yuklash paytida) */
+    /** Faqat tekshirish/yuklash paytida aylanadi: doimiy aylanish butun sozlamalar oynasini to'xtovsiz chizdirardi */
     var fast = false
+        set(v) {
+            if (field == v) return
+            field = v
+            last = 0L
+            invalidate()
+        }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val s = (sizeDp * density).toInt()
@@ -203,11 +199,11 @@ class GlassIcon(
         val cy = w * (0.07f + 0.40f)
         val s = w * 0.46f
         glyph.strokeWidth = w * 0.05f
-        if (spin) {
+        if (spin && fast) {
             val now = SystemClock.uptimeMillis()
             val dt = if (last == 0L) 0f else ((now - last) / 1000f).coerceIn(0f, 0.05f)
             last = now
-            angle = (angle + dt * (if (fast) 420f else 60f)) % 360f
+            angle = (angle + dt * 420f) % 360f
             c.save()
             c.rotate(angle, cx, cy)
             d(c, cx, cy, s, glyph)
