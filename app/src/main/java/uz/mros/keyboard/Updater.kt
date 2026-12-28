@@ -300,6 +300,28 @@ object Updater {
         return c
     }
 
+    /** Samsung telefonimi ("Auto Blocker" yuklab olingan ilovalarni o'rnatishni to'sadi) */
+    val isSamsung: Boolean get() = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+
+    const val SAMSUNG_HINT = "Samsung: Sozlamalar → Xavfsizlik va maxfiylik → Auto Blocker (Avto bloklovchi) ni vaqtincha " +
+        "oʻchiring va qayta urinib koʻring."
+
+    /** O'rnatish xatosi — tushunarli matn (tizimning inglizcha kodi o'rniga) */
+    fun installErrorText(status: Int, raw: String?): String {
+        val base = when (status) {
+            PackageInstaller.STATUS_FAILURE_BLOCKED -> "Telefon oʻrnatishni toʻsib qoʻydi."
+            PackageInstaller.STATUS_FAILURE_CONFLICT -> "Telefondagi nusxa boshqa imzo bilan oʻrnatilgan. Zaxira oling, eskisini " +
+                "oʻchirib, yangisini oʻrnating."
+            PackageInstaller.STATUS_FAILURE_STORAGE -> "Telefonda joy yetmadi — keraksiz fayllarni oʻchirib, qayta urinib koʻring."
+            PackageInstaller.STATUS_FAILURE_INVALID -> "Fayl toʻliq yuklanmagan — qayta urinib koʻring."
+            PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Bu versiya telefoningizga mos emas."
+            else -> raw?.takeIf { it.isNotBlank() }?.let { "Xato: $it" } ?: "Nomaʼlum xato."
+        }
+        // Samsung'da eng ko'p sabab — Auto Blocker (One UI 6.1.1+ telefonlarda odatda yoqiq)
+        val blockedLike = status == PackageInstaller.STATUS_FAILURE_BLOCKED || status == PackageInstaller.STATUS_FAILURE
+        return if (isSamsung && blockedLike) "$base $SAMSUNG_HINT" else base
+    }
+
     /**
      * APK'ni yuklab, o'rnatish sessiyasini ochadi. Android 12+ da ilovaning o'zi o'rnatgan bo'lsa,
      * keyingi yangilanishlar so'rovsiz o'rnatiladi; aks holda tizim tasdiqlash oynasi chiqadi.
@@ -378,9 +400,13 @@ class InstallReceiver : BroadcastReceiver() {
                 Notifier.readyToInstall(context, confirm)
             }
             PackageInstaller.STATUS_SUCCESS -> {}
+            // foydalanuvchi "Bekor qilish"ni bosdi — xato emas
+            PackageInstaller.STATUS_FAILURE_ABORTED -> {}
             else -> {
-                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Nomaʼlum xato"
-                Notifier.installFailed(context, msg)
+                val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999)
+                val raw = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                Diag.error("yangilanishni oʻrnatish", IllegalStateException("status=$status: ${raw ?: "-"}"))
+                Notifier.installFailed(context, Updater.installErrorText(status, raw))
             }
         }
     }

@@ -21,6 +21,8 @@ class MrosKeyboardService : InputMethodService() {
         private set
 
     private var root: KeyboardRootView? = null
+    /** Maydon ochilganda klaviatura oynasi hali yaratilmagan bo'lsa — ma'lumotini shu yerda saqlab turamiz */
+    private var pendingInfo: EditorInfo? = null
     private var clipboard: ClipboardManager? = null
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { onClipChanged() }
     private var learnResetSeen = 0L
@@ -28,6 +30,7 @@ class MrosKeyboardService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+        Diag.install(this)
         prefs = Prefs(this)
         suggest = SuggestionEngine(this)
         feedback = Feedback(this, prefs)
@@ -48,6 +51,11 @@ class MrosKeyboardService : InputMethodService() {
     override fun onCreateInputView(): View {
         val r = KeyboardRootView(this)
         root = r
+        // ba'zi telefonlarda maydon klaviatura oynasidan oldin ochiladi — ma'lumotini endi beramiz,
+        // aks holda kalkulyator, takliflar va maydon turi (raqam, parol) ishlamay qoladi
+        val info = pendingInfo
+        pendingInfo = null
+        if (info != null) r.post { if (root === r) r.onStartInputLate(info) }
         return r
     }
 
@@ -60,13 +68,24 @@ class MrosKeyboardService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         if (!restarting) Updater.maybeCheckInBackground(this)
-        if (info != null) root?.onStartInput(info, restarting)
+        if (info == null) return
+        val r = root
+        if (r != null) r.onStartInput(info, restarting) else pendingInfo = info
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        root?.onFinishInput()
-        suggest.save()
+        pendingInfo = null
+        try {
+            root?.onFinishInput()
+        } catch (t: Throwable) {
+            Diag.error("maydondan chiqish", t)
+        }
+        try {
+            suggest.save()
+        } catch (t: Throwable) {
+            Diag.error("soʻzlarni saqlash", t)
+        }
     }
 
     override fun onUpdateSelection(
@@ -74,7 +93,11 @@ class MrosKeyboardService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        root?.onSelectionUpdate(newSelStart, newSelEnd)
+        try {
+            root?.onSelectionUpdate(newSelStart, newSelEnd)
+        } catch (t: Throwable) {
+            Diag.error("kursor", t)
+        }
     }
 
     private val touchRegion = android.graphics.Region()

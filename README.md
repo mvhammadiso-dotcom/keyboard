@@ -39,6 +39,9 @@ Android uchun Gboard'ga o'xshash klaviatura — **Liquid Glass** (shisha) dizayn
 - **Bayram mavzulari** (o'z vaqtida o'zi yoqiladi): 🎄 Yangi yil — qor va archa chiroqlari, 🌷 Navro'z — gulbarglar va lolalar, 🌙 Ramazon — oy, yulduzlar, oltin nur
 - **Emoji takliflari** (salom → 👋) va hamma emojilar uchun **teri rangi**
 - **Karta va telefon raqamlari** o'zi formatlanadi: `8600 1234 5678 9012`, `+998 90 123 45 67`
+- **Qo'llanma va yangiliklar alohida**: "Yangiliklar" — faqat shu versiyaniki, "Qo'llanma" — hamma imkoniyatlar bo'lim-bo'lim
+- **Xatoliklar hisoboti**: telefon, Android versiyasi, sozlamalar, ichki hisoblagichlar va xatolar — nusxa olib yuborish uchun (yozilgan matn kirmaydi)
+- **Samsung**: yangilanish o'rnatilmasa sababi tushuntiriladi (Auto Blocker)
 
 ## GitHub orqali APK yig'ish
 Har bir `push` dan keyin **Actions** avtomatik APK yig'adi va **Releases** bo'limiga joylaydi.

@@ -57,7 +57,13 @@ class Feedback(context: Context, private val prefs: Prefs) {
         if (p != pack) {
             pack = p
             // ovozlar oldindan tayyorlanadi — birinchi bosishda jim qolmasin
-            worker.post { if (p > 0) sounds.prepare(p) else sounds.release() }
+            worker.post {
+                try {
+                    if (p > 0) sounds.prepare(p) else sounds.release()
+                } catch (t: Throwable) {
+                    Diag.error("tugma ovozi tayyorlash", t)
+                }
+            }
         }
     }
 
@@ -69,8 +75,12 @@ class Feedback(context: Context, private val prefs: Prefs) {
         }
         if (!vib && !snd) return
         worker.post {
-            if (vib) vibrate()
-            if (snd) sound(type)
+            try {
+                if (vib) vibrate()
+                if (snd) sound(type)
+            } catch (t: Throwable) {
+                Diag.error("ovoz/tebranish", t)
+            }
         }
     }
 

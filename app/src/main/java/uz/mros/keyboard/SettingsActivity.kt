@@ -106,8 +106,9 @@ class SettingsActivity : Activity() {
             Notifier.OPEN_UPDATE -> checkUpdates(true)
             OPEN_MIC -> askMicPermission(fromKeyboard = true)
             Notifier.OPEN_GUIDE -> {
+                // "Yangilandi" bildirishnomasi — faqat yangiliklar
                 prefs.lastSeenVersion = Updater.currentVersion(this)
-                showGuide(true)
+                showNews(true)
             }
             else -> return false
         }
@@ -191,7 +192,8 @@ class SettingsActivity : Activity() {
         col.addView(emptyView)
 
         // YANGILANISHLAR
-        val upd = section(col, "YANGILANISHLAR", null)
+        val upd = section(col, "YANGILANISHLAR",
+            if (Updater.isSamsung) "Yangilanish oʻrnatilmasa — ${Updater.SAMSUNG_HINT}" else null)
         val spin = GlassIcon(this, R.drawable.gi_tile_green, 40f, { c, x, y, s, p -> Icons.sync(c, x, y, s, p) }, spin = true)
         updateTile = spin
         val updRow = row(upd, spin, "Yangilanishlarni tekshirish", updateStatusText(), chevron())
@@ -211,8 +213,14 @@ class SettingsActivity : Activity() {
             UpdateJobService.ensureScheduled(this)
         }
         separator(upd)
-        row(upd, gi(R.drawable.gi_guide), "Qoʻllanma va yangiliklar",
-            "Ilovani qanday ishlatish", chevron()).setOnClickListener { showGuide(false) }
+        row(upd, gi(R.drawable.gi_sparkle), "Yangiliklar",
+            "Faqat shu versiyada nima yangi", chevron()).setOnClickListener { showNews(false) }
+        separator(upd)
+        row(upd, gi(R.drawable.gi_guide), "Qoʻllanma",
+            "Barcha imkoniyatlar va ularni qanday ishlatish", chevron()).setOnClickListener { showGuide() }
+        separator(upd)
+        val diagRow = row(upd, gi(R.drawable.gi_info), "Xatoliklar hisoboti", diagSubtitle(), chevron())
+        diagRow.setOnClickListener { showDiag(subtitleOf(diagRow)) }
 
         // REJIMLAR: suzuvchi klaviatura va game
         val modes = section(col, "REJIMLAR",
@@ -1897,100 +1905,231 @@ class SettingsActivity : Activity() {
         }.start()
     }
 
-    // ======================= qo'llanma =======================
+    // ======================= yangiliklar, qo'llanma, hisobot =======================
 
+    /** Birinchi o'rnatishda — qo'llanma, yangilangandan keyin — faqat yangiliklar */
     private fun maybeShowGuide() {
         val cur = Updater.currentVersion(this)
         if (prefs.lastSeenVersion == cur) return
         val updated = prefs.lastSeenVersion != 0L
         prefs.lastSeenVersion = cur
-        showGuide(updated)
+        if (updated) showNews(true) else showGuide()
     }
 
-    private fun showGuide(updated: Boolean) {
-        val cur = Updater.currentVersion(this)
+    /** Sarlavha va versiya qatori bilan bo'sh oyna tanasi */
+    private fun infoBox(title: String, sub: String): LinearLayout {
         val box = LinearLayout(this)
         box.orientation = LinearLayout.VERTICAL
         box.setPadding(dp(22f), dp(20f), dp(22f), dp(8f))
         box.addView(TextView(this).apply {
-            text = if (updated) "Yangilandi! 🎉" else "Qoʻllanma"
+            text = title
             textSize = 24f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(textColor)
         })
         box.addView(TextView(this).apply {
-            text = "MROS Keyboard ${Updater.currentVersionName(this@SettingsActivity)}"
+            text = sub
             textSize = 14f
             setTextColor(subColor)
             setPadding(0, dp(2f), 0, dp(12f))
         })
-        val notes = if (prefs.latestVersion == cur && prefs.latestNotes.isNotBlank()) prefs.latestNotes else WHATS_NEW
-        guideHeader(box, "NIMA YANGI")
+        return box
+    }
+
+    private fun scrolled(box: LinearLayout): ScrollView = ScrollView(this).also { it.addView(box) }
+
+    /** Yangiliklar: FAQAT shu versiyada qo'shilgan/o'zgargan narsalar. Hammasi — qo'llanmada */
+    private fun showNews(updated: Boolean) {
+        val cur = Updater.currentVersion(this)
+        val box = infoBox(if (updated) "Yangilandi! 🎉" else "Yangiliklar",
+            "MROS Keyboard ${Updater.currentVersionName(this)} — nima yangi")
+        // GitHub'dagi reliz matni (shu versiyaniki bo'lsa), aks holda ilova ichidagisi
+        val fromRelease = if (prefs.latestVersion == cur) prefs.latestNotes.trim() else ""
+        val notes = fromRelease.lines().dropWhile { it.isBlank() || it.startsWith("MROS Keyboard") }.joinToString("\n").trim()
+            .ifEmpty { WHATS_NEW }
         box.addView(TextView(this).apply {
-            text = notes.trim()
+            text = notes
             textSize = 15f
             setTextColor(textColor)
-            setLineSpacing(0f, 1.15f)
+            setLineSpacing(0f, 1.2f)
         })
-        guideHeader(box, "QANDAY ISHLATILADI")
+        box.addView(TextView(this).apply {
+            text = "Klaviaturaning hamma imkoniyatlari — “Qoʻllanma”da."
+            textSize = 13.5f
+            setTextColor(subColor)
+            setPadding(0, dp(14f), 0, 0)
+        })
+        dialog()
+            .setView(scrolled(box))
+            .setPositiveButton("Tushunarli", null)
+            .setNeutralButton("Qoʻllanma") { _, _ -> showGuide() }
+            .show()
+    }
+
+    private fun textIcon(t: String, scale: Float = 0.5f): (Canvas, Float, Float, Float, Paint) -> Unit = { c, x, y, s, p ->
+        p.textSize = s * scale
+        p.style = Paint.Style.FILL
+        c.drawText(t, x, y - (p.descent() + p.ascent()) / 2f, p)
+    }
+
+    /** Qo'llanma: klaviaturaning BARCHA imkoniyatlari (hamma yangiliklar jamlanmasi), bo'limlarga ajratilgan */
+    private fun showGuide() {
+        val box = infoBox("Qoʻllanma", "MROS Keyboard ${Updater.currentVersionName(this)} · barcha imkoniyatlar")
+
+        guideHeader(box, "ASOSIY")
         guideTip(box, cBlue, { c, x, y, s, p -> Icons.keyboard(c, x, y, s, p) }, "Yoqish",
             "Sozlamalar tepasidagi “1. Yoqish” va “2. Tanlash” tugmalari.")
         guideTip(box, cIndigo, { c, x, y, s, p -> Icons.globe(c, x, y, s, p) }, "Tilni almashtirish",
             "Yuqoridagi 🌐 UZ belgisini bosing. (Sozlamalarda “Boʻshliqni bosib turish → Tillar” tanlansa — boʻsh joyni bosib turib ham.)")
+        guideTip(box, cPurple, textIcon("oʻ", 0.62f), "Qoʻshimcha harflar",
+            "Harfni bosib turing: o → oʻ, g → gʻ, у → ў, tepada — raqamlar.")
+        guideTip(box, cGray, { c, x, y, s, p -> Icons.shift(c, x, y, s, p, 2) }, "CAPS LOCK",
+            "Shift’ni ikki marta tez bosing.")
+        guideTip(box, cGreen, { c, x, y, s, p ->
+            p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            textIcon("123", 0.52f)(c, x, y, s, p)
+        }, "Raqamlar", "?123 → 123: katta raqam paneli (1 2 3 … * 0 #).")
+        guideTip(box, cBlue, { c, x, y, s, p ->
+            p.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            textIcon(".com", 0.42f)(c, x, y, s, p)
+        }, "Domenlar", "Nuqtani bosib turing: .com .uz .ru mail.ru @gmail.com")
         guideTip(box, cTeal, { c, x, y, s, p -> Icons.arrowRight(c, x, y, s, p) }, "Kursorni siljitish",
             "Boʻsh joy ustida barmoqni chapga-oʻngga suring. Yoki boʻsh joyni bosib turing — iOS kabi trackpad: harflar yoʻqoladi, " +
                 "barmoqni oʻngga, chapga, tepaga, pastga surib kursorni yuring.")
-        guideTip(box, cPurple, { c, x, y, s, p ->
-            p.textSize = s * 0.62f; p.style = Paint.Style.FILL
-            c.drawText("oʻ", x, y - (p.descent() + p.ascent()) / 2f, p)
-        }, "Qoʻshimcha harflar", "Harfni bosib turing: o → oʻ, g → gʻ, у → ў, tepada — raqamlar.")
-        guideTip(box, cGray, { c, x, y, s, p -> Icons.shift(c, x, y, s, p, 2) }, "CAPS LOCK",
-            "Shift’ni ikki marta tez bosing.")
-        guideTip(box, cYellow, { c, x, y, s, p -> Icons.smiley(c, x, y, s, p) }, "Emoji",
-            "😊 tugmasi. Emoji ustida bosib turing — teri rangi. Tepada — qidiruv.")
         guideTip(box, cGray, { c, x, y, s, p -> Icons.menu(c, x, y, s, p) }, "☰ Menyu",
-            "Yuqoridagi ☰ ni bosing yoki 😊 ni bosib turing — orqa fon, ovoz, tebranish, inkognito, suzuvchi va bir qoʻlda rejim. Qolgani — shu ilovada.")
-        guideTip(box, cGreen, { c, x, y, s, p ->
-            p.textSize = s * 0.52f; p.style = Paint.Style.FILL
-            p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            c.drawText("123", x, y - (p.descent() + p.ascent()) / 2f, p)
-        }, "Raqamlar", "?123 → 123: katta raqam paneli (1 2 3 … * 0 #).")
-        guideTip(box, cOrange, { c, x, y, s, p -> Icons.clipboard(c, x, y, s, p) }, "Bufer",
-            "Yuqoridagi 📋 — nusxa olingan matnlar. Bosib turing — oʻchirish.")
-        guideTip(box, cIndigo, { c, x, y, s, p -> Icons.font(c, x, y, s, p) }, "Shaxsiy shrift",
-            "Sozlamalar → Shaxsiy shrift → “TTF fayl yuklash”.")
-        guideTip(box, cTeal, { c, x, y, s, p -> Icons.floating(c, x, y, s, p) }, "Suzuvchi klaviatura",
-            "☰ menyu → “Suzuvchi klaviatura”. Pastki tutqichdan suring, oʻng burchakdan choʻzing, ⤓ — joyiga.")
-        guideTip(box, cPurple, { c, x, y, s, p -> Icons.gamepad(c, x, y, s * 1.1f, p) }, "Game rejimi",
-            "Oʻyinlarda oʻzi yoqiladi. Yuqoridagi 🎮 bosilsa — shu ilovada oʻchadi.")
-        guideTip(box, cBlue, { c, x, y, s, p ->
-            p.textSize = s * 0.42f; p.style = Paint.Style.FILL
-            p.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            c.drawText(".com", x, y - (p.descent() + p.ascent()) / 2f, p)
-        }, "Domenlar", "Nuqtani bosib turing: .com .uz .ru mail.ru @gmail.com")
-        guideTip(box, cBlue, { c, x, y, s, p -> Icons.textCursor(c, x, y, s, p) }, "Matn tahrirlash",
-            "Yuqoridagi ⌶ tugmasi: strelkalar, belgilash, hammasi, nusxa, kesish, qoʻyish, bekor qilish.")
-        guideTip(box, cOrange, { c, x, y, s, p -> Icons.oneHand(c, x, y, s, p) }, "Bir qoʻlda yozish",
-            "☰ menyu → “Bir qoʻlda” → Chap yoki Oʻng. Boʻsh tomonda: ⇄ — boshqa qoʻl, ↔ — toʻliq kenglik.")
-        guideTip(box, cGray, { c, x, y, s, p -> Icons.incognito(c, x, y, s, p) }, "Inkognito",
-            "☰ menyu → inkognito. Brauzerning maxfiy oynasida oʻzi yoqiladi.")
+            "Yuqoridagi ☰ ni bosing yoki 😊 ni bosib turing — orqa fon, ovoz, tebranish, inkognito, chiroyli shrift, " +
+                "suzuvchi va bir qoʻlda rejim, WMS. Qolgani — shu ilovada.")
+
+        guideHeader(box, "YOZISH")
+        guideTip(box, cYellow, { c, x, y, s, p -> Icons.bulb(c, x, y, s, p) }, "Soʻz takliflari",
+            "Yozayotganingizda tepada takliflar chiqadi — bossangiz, soʻz toʻliq yoziladi. Koʻp yozgan soʻzlaringizni " +
+                "oʻrganib boradi (Sozlamalar → Yozish).")
+        guideTip(box, cYellow, { c, x, y, s, p -> Icons.smiley(c, x, y, s, p) }, "Emoji takliflari",
+            "salom → 👋, yurak → ❤️ — taklif qatorining oʻng chetida.")
         guideTip(box, cOrange, { c, x, y, s, p -> Icons.calculator(c, x, y, s, p) }, "Kalkulyator",
             "Gap ichida ham: 15+20+40-30= yozing — javob (45) taklif qatorida chiqadi, bossangiz yoziladi. 123 panelida ham ishlaydi.")
-        guideTip(box, cYellow, { c, x, y, s, p ->
-            p.textSize = s * 0.4f; p.style = Paint.Style.FILL
-            c.drawText("(ツ)", x, y - (p.descent() + p.ascent()) / 2f, p)
-        }, "Kaomoji", "😊 emoji paneli → tepadagi (ツ) tugmasi.")
-        guideTip(box, cPink, { c, x, y, s, p ->
-            p.textSize = s * 0.5f; p.style = Paint.Style.FILL
-            c.drawText(FancyText.apply(4, "Aa"), x, y - (p.descent() + p.ascent()) / 2f, p)
-        }, "Chiroyli shrift va mavzular", "Sozlamalar → Mavzular / Chiroyli shrift. RGB tugmalar ham shu yerda.")
+        guideTip(box, cGreen, textIcon("💳", 0.5f), "Karta va telefon raqami",
+            "8600123456789012 yozing — taklif qatorida 8600 1234 5678 9012 chiqadi; +998901234567 → +998 90 123 45 67.")
+        guideTip(box, cRed, { c, x, y, s, p -> Icons.mic(c, x, y, s, p) }, "Ovoz bilan yozish",
+            "Yuqoridagi 🎤 tugmasi — gapiring, matn yoziladi. Tili — Sozlamalar → Ovoz va tarjimon.")
+        guideTip(box, cTeal, { c, x, y, s, p -> Icons.translate(c, x, y, s, p) }, "Tarjimon",
+            "Yuqoridagi tarjima tugmasi: yozing — tarjimasi maydonga darhol tushadi. Tillar — panelning oʻzida.")
+        guideTip(box, cBlue, { c, x, y, s, p -> Icons.textCursor(c, x, y, s, p) }, "Matn tahrirlash",
+            "Yuqoridagi ⌶ tugmasi: strelkalar, belgilash, hammasi, nusxa, kesish, qoʻyish, bekor qilish.")
+        guideTip(box, cPink, textIcon(FancyText.apply(4, "Aa"), 0.5f), "Chiroyli shrift",
+            "☰ menyu → “Chiroyli shrift” (har bosishda keyingisi) yoki Sozlamalar → Chiroyli shrift: " +
+                "${FancyText.styles.size - 1} xil uslub. Yoqiq paytda takliflar chiqmaydi.")
+        guideTip(box, cYellow, { c, x, y, s, p -> Icons.smiley(c, x, y, s, p) }, "Emoji",
+            "😊 tugmasi, tepada — qidiruv. Emojini bosib turing — teri rangi; hamma emojilar uchun bir marta: Sozlamalar → Koʻrinish.")
+        guideTip(box, cYellow, textIcon("(ツ)", 0.4f), "Kaomoji", "😊 emoji paneli → tepadagi (ツ) tugmasi.")
+
+        guideHeader(box, "BUFER")
+        guideTip(box, cOrange, { c, x, y, s, p -> Icons.clipboard(c, x, y, s, p) }, "Bufer",
+            "Yuqoridagi 📋: oxirgi ${ClipImages.MAX_TEXTS} ta matn va ${ClipImages.MAX} ta rasm. Bosing — joylanadi.")
+        guideTip(box, cOrange, { c, x, y, s, p -> Icons.pin(c, x, y, s, p) }, "Qadash va tahrirlash",
+            "Buferda matnni bosib turing (yoki ⋯): qadash — hech qachon oʻchmaydi, tahrirlash, oʻchirish.")
+        guideTip(box, cOrange, { c, x, y, s, p -> Icons.paste(c, x, y, s, p) }, "Oxirgi nusxa",
+            "Biror joyda nusxa olsangiz — taklif qatorida chiqadi, bir bosishda joylanadi.")
+        guideTip(box, cOrange, textIcon("🖼", 0.5f), "Rasmlar",
+            "Nusxa olingan rasmlar va galereyadagi oxirgi rasm ham buferda turadi (Sozlamalar → Bufer).")
+
+        guideHeader(box, "KOʻRINISH")
+        guideTip(box, cPurple, { c, x, y, s, p -> Icons.drop(c, x, y, s, p) }, "Mavzular",
+            "Sozlamalar → Mavzular: Tizim, Oq, Qora, gradientlar va RGB tugmalar (Toʻlqin, Nafas, Tarqalish).")
+        guideTip(box, cTeal, textIcon("🏞", 0.5f), "Fon rasmi",
+            "Sozlamalar → Fon rasmi: oʻz rasmingiz; xiralashtirish va qoraytirish bilan.")
+        guideTip(box, cBlue, textIcon("🧊", 0.5f), "Orqa fonni olish",
+            "☰ menyu → “Orqa fonni olish”: klaviatura shaffof shisha boʻladi, orqasidagi ilova koʻrinadi. " +
+                "Shaffoflik pardasi — Sozlamalar → Koʻrinish.")
+        guideTip(box, cBlue, textIcon("╭", 0.6f), "Burchaklar",
+            "Sozlamalar → Koʻrinish → Klaviatura burchaklari: ${Corners.LABELS.size} xil shakl.")
+        guideTip(box, cRed, textIcon("🎄", 0.5f), "Bayram mavzulari",
+            "🎄 Yangi yil, 🌷 Navroʻz, 🌙 Ramazon — oʻz vaqtida oʻzi yoqiladi (Sozlamalar → Mavzular).")
+        guideTip(box, cTeal, textIcon("🌦", 0.5f), "Ob-havo effekti",
+            "Yomgʻir, qor, chaqmoq, tuman — klaviatura orqasida (Sozlamalar → Ob-havo effekti).")
+        guideTip(box, cOrange, textIcon("🐱", 0.5f), "Klaviatura mushugi",
+            "Boʻsh joy tugmasida yashaydi, yozganingiz sari oʻsadi (Sozlamalar → Klaviatura mushugi).")
+        guideTip(box, cGray, { c, x, y, s, p -> Icons.arrowsVertical(c, x, y, s, p) }, "Oʻlcham",
+            "Sozlamalar → Oʻlcham va joylashuv: balandlik va pastdan masofa.")
+
+        guideHeader(box, "OVOZ VA TEBRANISH")
+        guideTip(box, cGreen, { c, x, y, s, p -> Icons.speaker(c, x, y, s, p) }, "Tugma ovozi",
+            "☰ menyu yoki Sozlamalar. Turlari: Mexanik, Thock, Yozuv mashinkasi, Pufakcha; balandligi 0–100%.")
+        guideTip(box, cPurple, { c, x, y, s, p -> Icons.vibrate(c, x, y, s, p) }, "Tebranish",
+            "☰ menyu; kuchi — Sozlamalar → Tovush va tebranish.")
+
+        guideHeader(box, "REJIMLAR")
+        guideTip(box, cTeal, { c, x, y, s, p -> Icons.floating(c, x, y, s, p) }, "Suzuvchi klaviatura",
+            "☰ menyu → “Suzuvchi klaviatura”. Pastki tutqichdan suring, oʻng burchakdan choʻzing, ⤓ — joyiga.")
+        guideTip(box, cOrange, { c, x, y, s, p -> Icons.oneHand(c, x, y, s, p) }, "Bir qoʻlda yozish",
+            "☰ menyu → “Bir qoʻlda” → Chap yoki Oʻng. Boʻsh tomonda: ⇄ — boshqa qoʻl, ↔ — toʻliq kenglik.")
+        guideTip(box, cPurple, { c, x, y, s, p -> Icons.gamepad(c, x, y, s * 1.1f, p) }, "Game rejimi",
+            "Oʻyinlarda oʻzi yoqiladi. Yuqoridagi 🎮 bosilsa — shu ilovada oʻchadi.")
+        guideTip(box, cGray, { c, x, y, s, p -> Icons.incognito(c, x, y, s, p) }, "Inkognito",
+            "☰ menyu → inkognito: hech narsa eslab qolinmaydi. Brauzerning maxfiy oynasida oʻzi yoqiladi.")
+        guideTip(box, cBlue, { c, x, y, s, p ->
+            p.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            textIcon("WMS", 0.36f)(c, x, y, s, p)
+        }, "WMS rejimi", "☰ menyu → WMS: faqat KATTA harflar — “Bu ilova” yoki “Hammasi”. Ombor ilovalaridagi kodlar uchun.")
+
+        guideHeader(box, "BOSHQA")
+        guideTip(box, cIndigo, { c, x, y, s, p -> Icons.font(c, x, y, s, p) }, "Shaxsiy shrift",
+            "Sozlamalar → Shaxsiy shrift → “TTF fayl yuklash”.")
+        guideTip(box, cGreen, textIcon("💾", 0.5f), "Zaxira nusxa",
+            "Sozlamalar → Zaxira nusxa: sozlamalar, oʻrganilgan soʻzlar, bufer va fon rasmi bitta faylga. " +
+                "Yangi telefonda — “Zaxiradan tiklash”.")
         guideTip(box, cGreen, { c, x, y, s, p -> Icons.sync(c, x, y, s, p) }, "Yangilanishlar",
-            "Yangi versiya chiqsa bildirishnoma keladi — bir bosishda oʻrnatiladi.")
-        val sv = ScrollView(this)
-        sv.addView(box)
+            "Yangi versiya chiqsa bildirishnoma keladi — bir bosishda oʻrnatiladi. Nima yangiligi — “Yangiliklar”da.")
+        guideTip(box, cRed, { c, x, y, s, p -> Icons.info(c, x, y, s, p) }, "Xatoliklar hisoboti",
+            "Muammo boʻlsa: Sozlamalar → Xatoliklar hisoboti → “Nusxa olish” va bizga yuboring. Yozgan matningiz unda boʻlmaydi.")
+
         dialog()
-            .setView(sv)
+            .setView(scrolled(box))
             .setPositiveButton("Tushunarli", null)
+            .show()
+    }
+
+    private fun diagSubtitle(): String {
+        val n = Diag.errorCount(this)
+        return if (n == 0) "Muammo boʻlsa — nusxa olib bizga yuboring" else "$n ta xato yozilgan · nusxa olib yuboring"
+    }
+
+    /** Diagnostika hisoboti: telefon, sozlamalar, klaviatura hisoblagichlari va xatolar — nusxa olish yoki ulashish */
+    private fun showDiag(sub: TextView?) {
+        val report = Diag.report(this, prefs)
+        val box = infoBox("Xatoliklar hisoboti",
+            "Nusxa olib, Telegram orqali yuboring — muammo tezroq topiladi. Yozgan matningiz hisobotda boʻlmaydi.")
+        box.addView(TextView(this).apply {
+            text = report
+            textSize = 11.5f
+            typeface = Typeface.MONOSPACE
+            setTextColor(textColor)
+            setTextIsSelectable(true)
+        })
+        dialog()
+            .setView(scrolled(box))
+            .setPositiveButton("Nusxa olish") { _, _ ->
+                try {
+                    getSystemService(android.content.ClipboardManager::class.java)
+                        ?.setPrimaryClip(android.content.ClipData.newPlainText("MROS hisobot", report))
+                    toast("Nusxa olindi — endi Telegram’da yuboring")
+                } catch (_: Exception) {
+                    toast("Nusxa olib boʻlmadi")
+                }
+            }
+            .setNeutralButton("Ulashish") { _, _ ->
+                try {
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report)
+                    startActivity(Intent.createChooser(send, "Hisobotni yuborish"))
+                } catch (_: Exception) {
+                    toast("Ulashib boʻlmadi")
+                }
+            }
+            .setNegativeButton("Tozalash") { _, _ ->
+                Diag.clear(this)
+                sub?.text = diagSubtitle()
+                toast("Tozalandi")
+            }
             .show()
     }
 
@@ -2038,24 +2177,11 @@ class SettingsActivity : Activity() {
         private const val REQ_GALLERY = 78
         /** Klaviaturadan: mikrofon ruxsatini so'rash */
         const val OPEN_MIC = "mic"
-        private const val WHATS_NEW = "• ☰ menyu ixcham: faqat tez kerak boʻladiganlar, qolgan sozlamalar — shu ilovada\n" +
-            "• Bufer: oxirgi 30 ta matn va 10 ta rasm saqlanadi (qadalganlar alohida)\n" +
-            "• Klaviatura burchaklari yumaloq — 7 xil shakl (Sozlamalar → Koʻrinish)\n" +
-            "• Yangilanishlar: oxirgi versiya har doim koʻrsatiladi, GitHub cheklovi xatosi tuzatildi\n" +
-            "• Orqa fonni olish: klaviatura shaffof shisha — orqasidagi ilova koʻrinadi (☰ menyu)\n" +
-            "• WMS rejimi: faqat KATTA harflar — hamma joyda yoki bitta ilovada\n" +
-            "• Orqa fonni xiralashtirish endi aniq koʻrinadi (telefon qoʻllasa)\n" +
-            "• Ob-havo effekti: yomgʻir, qor, chaqmoq, tuman — klaviatura orqasida\n" +
-            "• Klaviatura mushugi: boʻsh joyda yashaydi, yozganingiz sari oʻsadi\n" +
-            "• Buferda rasmlar va galereyadagi oxirgi rasm\n" +
-            "• Bayram mavzulari: 🎄 Yangi yil, 🌷 Navroʻz, 🌙 Ramazon — oʻz vaqtida oʻzi yoqiladi\n" +
-            "• Kalkulyator: 5+7= yozing — javob taklif qatorida chiqadi, bossangiz yoziladi\n" +
-            "• Karta va telefon raqamlari: 8600 1234 5678 9012, +998 90 123 45 67\n" +
-            "• Boʻshliqni bosib turing — iOS kabi trackpad: kursor oʻngga, chapga, tepaga, pastga\n" +
-            "• Mexanik klaviatura ovozlari: Blue switch, Thock, yozuv mashinkasi, pufakcha\n" +
-            "• RGB effektlari: Toʻlqin, Nafas, Tarqalish\n" +
-            "• Emoji takliflari: salom → 👋, yurak → ❤️\n" +
-            "• Emoji teri rangi — hamma emojilar uchun bir marta tanlang\n" +
-            "• Matn tahrirlash tugmasi (⌶) endi doim koʻrinadi"
+        /** Faqat SHU versiyaning yangiliklari (eskilari — qo'llanmada) */
+        private const val WHATS_NEW = "• Qoʻllanma va yangiliklar endi alohida: “Yangiliklar”da faqat yangi narsalar, " +
+            "“Qoʻllanma”da — klaviaturaning hamma imkoniyatlari boʻlim-boʻlim\n" +
+            "• Xatoliklar hisoboti (Sozlamalar → Yangilanishlar): muammo boʻlsa, nusxa olib yuboring — sababi tez topiladi\n" +
+            "• Takliflar va kalkulyator ishonchliroq: ilova matnni bermasa ham ishlaydi, ichki xato klaviaturani yopib qoʻymaydi\n" +
+            "• Samsung: yangilanish oʻrnatilmasa — sababi va yechimi koʻrsatiladi (Auto Blocker)"
     }
 }

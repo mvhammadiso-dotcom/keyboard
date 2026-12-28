@@ -31,7 +31,8 @@ class SuggestionEngine(private val context: Context) {
         Thread {
             val d = try {
                 loadDict(lang)
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                Diag.error("lugʻat yuklash (${lang.code})", e)
                 Dict(emptyArray(), IntArray(0))
             }
             dicts[lang] = d

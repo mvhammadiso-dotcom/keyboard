@@ -246,8 +246,12 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     // ================= tashqi chaqiruvlar (service) =================
 
     fun onStartInput(info: EditorInfo, restarting: Boolean) {
-        if (panel == Panel.TRANSLATE) endTranslation()
+        Diag.starts.incrementAndGet()
+        Diag.field = (info.packageName ?: "?") + " · inputType=0x" + Integer.toHexString(info.inputType) +
+            " · imeOptions=0x" + Integer.toHexString(info.imeOptions)
+        if (panel == Panel.TRANSLATE) safe("tarjimonni yopish") { endTranslation() }
         beforeCache = null
+        shadow = ""
         hasSelection = info.initialSelStart != info.initialSelEnd
         cursorPos = if (!hasSelection) info.initialSelEnd else -1
         editorInfo = info
@@ -255,39 +259,78 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         calcUndo = null
         numUndo = null
         lang = prefs.currentLang
-        ime.suggest.prepare(lang)
-        ime.checkResets()
-        EmojiData.reloadIfFontChanged(ime)
+        // har bir qadam alohida: bittasi xato bersa (masalan, biror telefonda) qolganlari baribir bajariladi,
+        // klaviatura qulamaydi, xato esa "Xatoliklar hisoboti"ga yoziladi
+        safe("lugʻat") { ime.suggest.prepare(lang) }
+        safe("oʻrganilganlar") { ime.checkResets() }
+        safe("emoji shrifti") { EmojiData.reloadIfFontChanged(ime) }
         currentPkg = info.packageName
         incognitoAuto = prefs.incognitoAuto && (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
         editSelecting = false
-        gameActive = computeGame()
+        gameActive = try {
+            computeGame()
+        } catch (t: Throwable) {
+            Diag.error("game", t)
+            false
+        }
         wmsActive = prefs.wmsFor(currentPkg)
         capsCharsOff = false
-        if (prefs.floating != floatingOn) setFloating(prefs.floating, save = false)
-        if (prefs.floatStamp != seenFloatStamp) {
-            // sozlamalar oynasida o'lcham yoki joy o'zgargan
-            seenFloatStamp = prefs.floatStamp
-            floatL = -1; floatT = -1; floatW = -1
-            if (floatingOn) requestLayout()
+        safe("suzuvchi") {
+            if (prefs.floating != floatingOn) setFloating(prefs.floating, save = false)
+            if (prefs.floatStamp != seenFloatStamp) {
+                // sozlamalar oynasida o'lcham yoki joy o'zgargan
+                seenFloatStamp = prefs.floatStamp
+                floatL = -1; floatT = -1; floatW = -1
+                if (floatingOn) requestLayout()
+            }
         }
-        applySizes()
-        applyTheme()
-        applyFieldType(info)
-        applyPet()
-        updateWeatherFx()
-        maybeRefreshWeather()
-        syncGallery()
+        safe("oʻlcham") { applySizes() }
+        safe("mavzu") { applyTheme() }
+        safe("maydon turi") { applyFieldType(info) }
+        safe("mushuk") { applyPet() }
+        safe("ob-havo") {
+            updateWeatherFx()
+            maybeRefreshWeather()
+        }
+        safe("galereya") { syncGallery() }
 
         kind = fieldKind
         shiftState = 0
         autoSpaced = false
         lastSpaceTime = 0L
-        rebuildLayout()
-        showPanel(Panel.KEYS)
-        updateAutoShift()
+        safe("tugmalar") { rebuildLayout() }
+        safe("panel") { showPanel(Panel.KEYS) }
+        safe("bosh harf") { updateAutoShift() }
         updateSuggestions()
-        maybeShowAnnouncement()
+        safe("xabar") { maybeShowAnnouncement() }
+    }
+
+    /** Service: klaviatura oynasi maydon ochilgandan keyin yaratildi — maydon ma'lumotini endi beramiz */
+    fun onStartInputLate(info: EditorInfo) {
+        if (editorInfo != null) return
+        Diag.lateStarts.incrementAndGet()
+        onStartInput(info, false)
+    }
+
+    /** Bitta qadam xato bersa — jurnalga yoziladi, qolganlari bajarilaveradi (klaviatura qulamaydi) */
+    private inline fun safe(where: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (t: Throwable) {
+            Diag.error(where, t)
+        }
+    }
+
+    /**
+     * Klaviatura oynasi maydon ochilgandan keyin yaratilgan bo'lsa, unga maydon ma'lumoti berilmagan bo'ladi
+     * (kalkulyator, takliflar, maydon turi ishlamay qoladi). Bunday holatda o'zimiz boshlaymiz.
+     */
+    private fun ensureStarted() {
+        if (editorInfo != null) return
+        val info = ime.currentInputEditorInfo ?: return
+        if (ime.currentInputConnection == null) return
+        Diag.lateStarts.incrementAndGet()
+        onStartInput(info, false)
     }
 
     /** Maydon turiga qarab: qaysi klaviatura, takliflar/o'rganish/bosh harf ruxsatlari */
@@ -351,6 +394,20 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             suggestionsAllowed = false
             learningAllowed = false
         }
+        // hisobot uchun: takliflar nima uchun o'chgani (yozilgan matn emas — faqat sabablar)
+        val cls = type and InputType.TYPE_MASK_CLASS
+        val why = listOfNotNull(
+            "sozlamada oʻchiq".takeIf { !prefs.suggestions },
+            "raqam maydoni".takeIf { fieldKind == LayoutKind.NUMPAD },
+            "maxsus maydon (${variant.name})".takeIf { variant != FieldVariant.NORMAL },
+            "ilova taqiqlagan (NO_SUGGESTIONS)".takeIf { cls == InputType.TYPE_CLASS_TEXT && type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0 },
+            "matn maydoni emas".takeIf { cls == InputType.TYPE_NULL },
+            "game".takeIf { gameActive },
+            "WMS".takeIf { wmsActive },
+            "chiroyli shrift".takeIf { fancyActive },
+        )
+        Diag.flags = (if (suggestionsAllowed) "takliflar ha" else "takliflar yoʻq — " + why.joinToString(", ")) +
+            " · kalkulyator " + (if (calcAllowed()) "ha" else "yoʻq")
     }
 
     // ================= game rejimi =================
@@ -826,6 +883,8 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             (selEnd == cursorPos || (recent && selEnd in 0 until cursorPos))
         if (!consistent) {
             beforeCache = null
+            // kursorni foydalanuvchi yoki ilova boshqa joyga qo'ydi — o'zimiz yozganlarimiz endi kursordan oldin emas
+            if (!recent) shadow = ""
             cursorPos = if (selStart == selEnd) selEnd else -1
         }
         val external = !recent || !consistent
@@ -1491,6 +1550,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             }
             return
         }
+        if (editorInfo == null && panel == Panel.KEYS) ensureStarted()
         val ic = ic() ?: return
         markEdit()
         val single = text.length == 1
@@ -1640,23 +1700,38 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     // Ilovadan matnni so'rash (getTextBeforeCursor) — sinxron chaqiruv: ilova band bo'lsa yozish sekinlashadi.
     // Shuning uchun o'zimiz kiritgan/o'chirganimizni shu yerda hisoblab boramiz, ilovadan faqat kerak bo'lganda so'raymiz.
     private var beforeCache: String? = null
+    /**
+     * O'zimiz yozgan matn (kursor oxirgi marta ma'lum bo'lgandan beri). Ilova matnni bermasa
+     * (getTextBeforeCursor → null; ba'zi ilovalar va telefonlarda) — takliflar va kalkulyator shundan ishlaydi.
+     */
+    private var shadow = ""
     private var hasSelection = false
     /** Biz kutayotgan kursor joyi (-1 — noma'lum) */
     private var cursorPos = -1
 
     private fun textBefore(ic: InputConnection): String {
         beforeCache?.let { return it }
-        val t = try {
-            ic.getTextBeforeCursor(CACHE_LEN, 0)?.toString() ?: ""
-        } catch (_: Exception) {
-            ""
+        Diag.textReads.incrementAndGet()
+        val raw = try {
+            ic.getTextBeforeCursor(CACHE_LEN, 0)
+        } catch (t: Throwable) {
+            Diag.textFail.incrementAndGet()
+            Diag.error("matnni oʻqish", t)
+            null
         }
+        val t = if (raw == null) {
+            // ilova javob bermadi — o'zimiz yozganimizdan foydalanamiz
+            Diag.textNull.incrementAndGet()
+            shadow
+        } else raw.toString()
+        shadow = t
         beforeCache = t
         return t
     }
 
     private fun cCommit(text: String) {
         beforeCache = beforeCache?.let { (it + text).takeLast(CACHE_LEN) }
+        shadow = (shadow + text).takeLast(CACHE_LEN)
         if (cursorPos >= 0) cursorPos += text.length
     }
 
@@ -1666,11 +1741,13 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
             // nusxa kesilgan bo'lsa (uzun matn) va juda qisqarib qolsa — keyingi safar qayta so'raymiz
             beforeCache = if (b.length >= CACHE_LEN && b.length - n < 48) null else b.dropLast(n.coerceAtMost(b.length))
         }
+        shadow = shadow.dropLast(n.coerceAtMost(shadow.length))
         if (cursorPos >= 0) cursorPos = (cursorPos - n).coerceAtLeast(0)
     }
 
     private fun cReset() {
         beforeCache = null
+        shadow = ""
         cursorPos = -1
     }
 
@@ -1904,7 +1981,22 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
     }
 
     private fun updateSuggestionsNow() {
+        try {
+            computeSuggestions()
+        } catch (t: Throwable) {
+            // taklif hisoblashdagi xato klaviaturani qulatmasin
+            Diag.error("takliflar", t)
+            try {
+                toolbar.setSuggestions(null, emptyList())
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun computeSuggestions() {
         if (panel != Panel.KEYS) return
+        ensureStarted()
+        Diag.suggestRuns.incrementAndGet()
         val ic = ic()
         if (ic == null) {
             toolbar.setSuggestions(null, emptyList())
@@ -1914,6 +2006,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         // kalkulyator: "5+7=" — javob taklif qatorida (bosilsa yoziladi), 123 panelida ham
         val cr = if (calcAllowed()) Calc.evaluateBefore(before) else null
         if (cr != null) {
+            Diag.calcShown.incrementAndGet()
             toolbar.setSuggestions(cr.expression + "=", listOf(cr.value))
             return
         }
@@ -1927,6 +2020,7 @@ class KeyboardRootView(private val ime: MrosKeyboardService) : FrameLayout(ime),
         }
         val list = ime.suggest.suggest(lang, word, prefs.apostropheStyle == 0)
         val emojis = if (prefs.emojiSuggest) EmojiSuggest.forWord(lang, word, prefs::toneFor) else emptyList()
+        if (list.isNotEmpty() || emojis.isNotEmpty()) Diag.suggestShown.incrementAndGet()
         toolbar.setSuggestions(word, list, emojis)
     }
 
