@@ -1,5 +1,5 @@
 MROS Keyboard — xatoliklar hisoboti
-Vaqt: 2026-12-28 14:52:13
+Vaqt: 2026-12-28 15:11:02
 Versiya: 17.0.67
 Telefon: Google sdk_gphone64_x86_64
 Android: 17 (API 37)
@@ -16,12 +16,13 @@ Mavzu: 0 · orqa fon olingan: yoʻq · xiralik: yoʻq · burchak: 4
 — Klaviatura (jarayon boshlanganidan beri) —
 Maydon: uz.mros.keyboard · inputType=0x224001 · imeOptions=0x40000006
 Ruxsatlar: takliflar ha · kalkulyator ha
-Ishga tushish: 1 · kech: 0
+Ishga tushish: 2 · kech: 0
 Matn oʻqish: 4 · javobsiz: 0 · xato: 0
-Takliflar hisoblandi: 12 · koʻrsatildi: 5 · kalkulyator: 2
+Takliflar hisoblandi: 18 · koʻrsatildi: 11 · kalkulyator: 1
 
 — Android ilovani yopgan holatlar —
-2026-12-28 14:47:24  yangilandi  (stop uz.mros.keyboard due to killDueToPackageUpdate)  xotira: 0 MB
+2026-12-28 15:05:46  yangilandi  (stop uz.mros.keyboard due to killDueToPackageUpdate)  xotira: 0 MB
+2026-12-28 15:01:41  ANR (javob bermadi)  (user request after error: Input dispatching timed out (7a04c9d uz.mros.keyboard/uz.mros.keyboard.SettingsActivity is not responding. Waited 5000ms for FocusEvent(hasFocus=true)).)  xotira: 0 MB
 
 — Xatolar jurnali —
 Xato yozilmagan

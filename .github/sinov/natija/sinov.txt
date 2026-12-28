@@ -3,8 +3,8 @@ Input method uz.mros.keyboard/.MrosKeyboardService: now enabled for user #0 Inpu
 ===== eski =====
 rasm: eski-0-sozlamalar
 eski sinov maydoni topilmadi
-eski: XATO SystemExit("Topilmadi: ('Shu yerga yozib',). Ekranda:  |  |  |  |  |  |  |  | Qoʻllanma | MROS Keyboard 17.0.4 | NIMA YANGI | • ☰ menyu ixcham: faqat tez kerak boʻladiganlar, qolgan sozlamalar — shu ilovada\n• Bufer: oxirgi 30 ta matn va 10 ta rasm saqlanadi (qadalganlar alohida)\n• Klaviatura burchaklari yumaloq — 7 xil shakl (Sozlamalar → Koʻrinish)\n• Yangilanishlar: oxirgi versiya har doim koʻrsatiladi, GitHub cheklovi xatosi tuzatildi\n• Orqa fonni olish: klaviatura shaffof shisha — orqasidagi ilova koʻrinadi (☰ menyu)\n• WMS rejimi: faqat KATTA harflar — hamma joyda yoki bitta ilovada\n• Orqa fonni xiralashtirish endi aniq koʻrinadi (telefon qoʻllasa)\n• Ob-havo effekti: yomgʻir, qor, chaqmoq, tuman — klaviatura orqasida\n• Klaviatura mushugi: boʻsh joyda yashaydi, yozganingiz sari oʻsadi\n• Buferda rasmlar va galereyadagi oxirgi rasm\n• Bayram mavzulari: 🎄 Yangi yil, 🌷 Navroʻz, 🌙 Ramazon — oʻz vaqtida oʻzi yoqiladi\n• Kalkulyator: 5+7= yozing — javob taklif qatorida chiqadi, bossangiz yoziladi\n• Karta va telefon raqamlari: 8600 1234 5678 9012, +998 90 123 45 67\n• Boʻshliqni bosib turing — iOS kabi trackpad: kursor oʻngga, chapga, tepaga, pastga\n• Mexanik klaviatura ovozlari: Blue switch, Thock, yozuv mashinkasi, pufakcha\n• RGB effektlari: Toʻlqin, Nafas, Tarqalish\n• Emoji takliflari: salom → 👋, yurak → ❤️\n• Emoji teri rangi — hamma emojilar uchun bir marta tanlang\n• Matn tahrirlash tugmasi (⌶) endi doim koʻrinadi |  |  | TUSHUNARLI")
-eski-xato jarayon: ['3777']
+eski: XATO SystemExit("Topilmadi: ('Shu yerga yozib',). Ekranda:  |  |  |  |  |  |  |  |  |  |  | At a glance |  |  |  |  | Mon, Dec 28 |  | Gmail | Photos | YouTube | Home |  |  |  |  |  |  | Phone | Messages | Chrome | MROS Klaviatura | Google |  |  |  |  |  |  |  |  | Google search |  |  | Google app |  |  | Voice search |  | Camera search | ")
+eski-xato jarayon: ['4343']
 Performing Streamed Install
 Success
 Input method uz.mros.keyboard/.MrosKeyboardService: already enabled for user #0 Input method uz.mros.keyboard/.MrosKeyboardService selected for user #0
@@ -12,17 +12,19 @@ Input method uz.mros.keyboard/.MrosKeyboardService: already enabled for user #0 
 rasm: yangi-0-sozlamalar
 rasm: yangi-1-klaviatura
 rasm: yangi-2-sal
-yangi maydon (sal): None
+yangi maydon (sal): 'Sal'
 yangi sal: taklif qatori OʻZGARDI (taklif bor) farq=23.4
-yangi taklif bosilgandan keyin: None
+yangi taklif bosilgandan keyin: 'Salom '
 rasm: yangi-3-taklif-bosildi
-yangi maydon (5+7=): None
+yangi maydon (5+7=): 'Salom 5+7='
 rasm: yangi-4-kalkulyator
 yangi 5+7=: taklif qatori OʻZGARDI (taklif bor) farq=18.7
-yangi javob bosilgandan keyin: None
+yangi javob bosilgandan keyin: 'Salom 5+7=12 '
 rasm: yangi-5-javob-bosildi
 rasm: yangi-6-123-panel
 rasm: yangi-7-salom
-yangi maydon (salom): None
+yangi maydon (salom): 'Salom 5+7=12  salom'
+yangi kamchilik oynasi: Yuborish koʻrinadi | maydon: 'Salom'
+rasm: yangi-9-kamchilik
 rasm: yangi-8-hisobot
-yangi jarayon: ['6405']
+yangi jarayon: ['6290']
